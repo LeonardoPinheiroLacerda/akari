@@ -327,6 +327,32 @@ public class TorrentDownloadService {
         }
     }
 
+    /**
+     * Tira do qBittorrent os downloads de um anime em andamento, junto com o que já foi baixado
+     * na pasta de trabalho. Os registros das releases saem pela cascata do anime.
+     *
+     * @param anilistId id do anime na AniList
+     * @throws IntegrationException se o qBittorrent não responder
+     */
+    public void removeDownloads(Integer anilistId) {
+        final List<TorrentRelease> releases = TorrentRelease.listDownloadingByAnime(anilistId);
+
+        if (releases.isEmpty()) {
+            return;
+        }
+
+        final String hashes = releases
+                .stream()
+                .map(release -> release.infoHash)
+                .collect(Collectors.joining("|"));
+
+        callQbittorrent(cookie -> qbittorrentClient.deleteTorrents(cookie, hashes, true));
+
+        releases.forEach(release -> playbackWorkspaceService.delete(Path.of(downloadDir, release.infoHash)));
+
+        Log.infof("%d download(s) do anime %d removido(s) do qBittorrent", releases.size(), anilistId);
+    }
+
     private TorrentDownloadResponse toDownloadResponse(TorrentRelease release) {
         final Integer fileId = episodeFileIdsOf(List.of(release)).get(release.id);
 

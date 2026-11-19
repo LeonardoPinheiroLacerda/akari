@@ -40,7 +40,7 @@ Dependência externa: binário `ffmpeg` resolvido via `PATH` (config `akari.play
 
 ## Módulos relacionados
 
-`torrent` usa só `PlaybackWorkspaceService.delete`, pra apagar a pasta de trabalho de um torrent já movido para a biblioteca. Fora isso, `playback` é consumido apenas pela camada HTTP (via `PlaybackResource`/contrato OpenAPI).
+`torrent` usa só `PlaybackWorkspaceService.delete`, pra apagar a pasta de trabalho de um torrent já movido para a biblioteca. `anime` usa só `PlaybackService.terminateSessionsOfFiles`, ao remover um item do catálogo: encerra as sessões abertas dos arquivos (processo `ffmpeg` e pasta da sessão), como na expiração. Fora isso, `playback` é consumido apenas pela camada HTTP (via `PlaybackResource`/contrato OpenAPI).
 
 ## Pontos de entrada
 

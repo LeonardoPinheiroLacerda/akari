@@ -226,6 +226,21 @@ public class CacheService {
         cacheEventBroadcaster.publish(event);
     }
 
+    /**
+     * Remove as linhas de cache dos arquivos informados, como o {@link #deleteCacheItem}: cancela o
+     * download ou apaga a cópia do disco. Linha {@code FAILED} fica para a cascata do arquivo.
+     *
+     * @param fileIds ids dos arquivos de vídeo no catalog
+     * @throws IntegrationException se o rclone falhar ao interromper o job
+     */
+    public void deleteCacheItemsOfFiles(List<Integer> fileIds) {
+        VideoFileCache
+                .findByVideoFileIds(fileIds)
+                .stream()
+                .filter(row -> row.status != CacheStatus.FAILED)
+                .forEach(row -> deleteCacheItem(row.id));
+    }
+
     private void deleteOnDisk(UUID id) {
         final String cacheDir = settingService.getCacheDir();
 

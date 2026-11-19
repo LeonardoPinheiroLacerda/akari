@@ -14,6 +14,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -113,6 +114,18 @@ public class PlaybackSession extends PanacheEntityBase {
         return PlaybackSession
                 .find("sessionId = ?1", sessionId)
                 .firstResultOptional();
+    }
+
+    /**
+     * Lista as sessões abertas de qualquer um dos arquivos informados.
+     *
+     * @param fileIds ids dos arquivos no catalog
+     * @return as sessões; vazia se nenhum dos arquivos está sendo reproduzido
+     */
+    public static List<PlaybackSession> listByFileIds(List<Integer> fileIds) {
+        return PlaybackSession
+                .find("videoFile.id in ?1", fileIds)
+                .list();
     }
 
 }

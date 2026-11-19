@@ -117,6 +117,16 @@ public class TorrentRelease extends PanacheEntityBase {
     }
 
     /**
+     * Lista as releases de um anime em download.
+     *
+     * @param anilistId id do anime na AniList
+     * @return as releases do anime com status {@code DOWNLOADING}
+     */
+    public static List<TorrentRelease> listDownloadingByAnime(Integer anilistId) {
+        return TorrentRelease.list("anime.anilistId = ?1 and status = ?2", anilistId, TorrentDownloadStatus.DOWNLOADING);
+    }
+
+    /**
      * Pagina as releases já enviadas ao qBittorrent, da mais recente para a mais antiga.
      *
      * @param page página desejada, 0-based

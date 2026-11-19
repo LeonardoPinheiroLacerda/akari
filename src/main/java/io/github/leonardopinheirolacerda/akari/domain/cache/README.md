@@ -32,6 +32,7 @@ Este pacote também hospeda `IntegrationCache` (`model/IntegrationCache.java`), 
 
 - `utils/VideoFileLocationUtils` — não faz parte deste domínio, mas importa `VideoFileCache` diretamente para resolver o caminho em disco de um `VideoFile` (local direto, ou via cache se remoto e `COMPLETED`). É o ponto de acoplamento entre este domínio e `mediaprobe` (e `playback`, pra resolver o path do transcode).
 - `domain/mediaprobe` (`MediaProbeService`) — consome `cache` indiretamente, só através de `VideoFileLocationUtils`; não importa `io.github.leonardopinheirolacerda.akari.domain.cache` diretamente.
+- `domain/anime` (`AnimeRemovalService`) — `CacheService.deleteCacheItemsOfFiles` ao remover um item do catálogo: busca as linhas dos arquivos numa consulta e aplica o `deleteCacheItem` (cancela o download ou apaga a cópia), sem a linha `FAILED`, que sai na cascata do arquivo.
 - `domain/playback` (`PlaybackService`) — consome `cache` dos dois jeitos: indiretamente via `VideoFileLocationUtils` (resolver o path do transcode) e diretamente via `CacheService.findCacheItemByFileId` (`getFileAvailability`, pra saber se um arquivo remoto já pode tocar sem duplicar a lógica de status em `cache`).
 - `domain/anilist` (`AnilistSearchService`) e `domain/tmdb` (`TmdbService`) — únicos consumidores diretos de `IntegrationCache`, via `utils/CacheUtils.resolve`.
 

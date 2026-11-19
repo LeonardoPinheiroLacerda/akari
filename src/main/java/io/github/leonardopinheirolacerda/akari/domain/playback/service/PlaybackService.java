@@ -474,6 +474,25 @@ public class PlaybackService {
         }
     }
 
+    /**
+     * Encerra e remove as sessões abertas dos arquivos informados (processo {@code ffmpeg} e
+     * pasta de trabalho), como na expiração. Falha ao encerrar uma não impede as demais.
+     *
+     * @param fileIds ids dos arquivos no catalog
+     */
+    @Transactional
+    public void terminateSessionsOfFiles(List<Integer> fileIds) {
+        for (PlaybackSession session : PlaybackSession.listByFileIds(fileIds)) {
+            try {
+                Log.infof("Encerrando a sessão de playback %s do arquivo %d", session.sessionId, session.videoFile.id);
+                terminateAndCleanup(session);
+                session.delete();
+            } catch (Exception e) {
+                Log.errorf(e, "Falha ao encerrar a sessão de playback %s", session.sessionId);
+            }
+        }
+    }
+
     private PlaybackSession findActiveOrThrow(UUID sessionId) {
         final PlaybackSession session = PlaybackSession.find(sessionId)
                 .orElseThrow(() -> {

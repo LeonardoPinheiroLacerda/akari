@@ -3,8 +3,10 @@ package io.github.leonardopinheirolacerda.akari.domain.anime.resource;
 import io.github.leonardopinheirolacerda.akari.api.AnimeApi;
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeResponse;
+import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeRemovalService;
 import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeService;
 import io.github.leonardopinheirolacerda.akari.exceptions.BusinessRuleException;
+import io.github.leonardopinheirolacerda.akari.exceptions.IntegrationException;
 import io.github.leonardopinheirolacerda.akari.exceptions.ResourceNotFoundException;
 import jakarta.inject.Inject;
 
@@ -19,6 +21,9 @@ public class AnimeResource implements AnimeApi {
 
     @Inject
     AnimeService animeService;
+
+    @Inject
+    AnimeRemovalService animeRemovalService;
 
     /**
      * {@code POST /v1/metadata/animes/{anilistId}/binding} — busca o anime na AniList e cria a
@@ -37,15 +42,29 @@ public class AnimeResource implements AnimeApi {
 
     /**
      * {@code DELETE /v1/metadata/animes/{anilistId}} — remove a metadata do anime, liberando a
-     * pasta pra um novo binding.
+     * pasta pra um novo binding, e tira do qBittorrent os downloads dele em andamento.
      *
      * @param anilistId id do anime na AniList
      * @throws ResourceNotFoundException (traduzida em 404) se não há metadata salva pro id
      *         informado
+     * @throws IntegrationException (traduzida em 502) se o qBittorrent falhar
      */
     @Override
     public void deleteAnime(Integer anilistId) {
-        animeService.deleteAnime(anilistId);
+        animeRemovalService.unbindAnime(anilistId);
+    }
+
+    /**
+     * {@code DELETE /v1/metadata/folders/{folderId}} — remove o item do catálogo (pasta,
+     * subpastas, anime vinculado e tudo que o akari guarda sobre eles), sem mexer nos arquivos.
+     *
+     * @param folderId pasta do item
+     * @throws ResourceNotFoundException (traduzida em 404) se a pasta não existir
+     * @throws IntegrationException (traduzida em 502) se o rclone ou o qBittorrent falharem
+     */
+    @Override
+    public void removeFromCatalog(Integer folderId) {
+        animeRemovalService.removeFromCatalog(folderId);
     }
 
     /**

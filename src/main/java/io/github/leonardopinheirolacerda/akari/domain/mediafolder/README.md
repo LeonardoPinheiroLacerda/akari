@@ -50,7 +50,9 @@ provider e remoção em lote por raízes de um conjunto de pastas.
   `findOrCreate()`, `findOrThrow()` e `findSubtree()` diretamente, fora do fluxo HTTP. `ingestion_task.folder_id` referencia `media_folder` com `ON DELETE CASCADE`: remover a
   pasta remove as tasks dela.
 - `videofile` — todo `VideoFile` referencia uma `MediaFolder` (FK obrigatória).
-- `anime` — bindings de anime por pasta, usados no enriquecimento da listagem.
+- `anime` — bindings de anime por pasta, usados no enriquecimento da listagem; o
+  `AnimeRemovalService` usa `findOrThrow()`, `findSubtree()` e `deleteFolder()` na remoção do
+  item do catálogo, depois de apagar o anime vinculado.
 - `storageprovider` — owner de cada pasta.
 - `torrent` (`TorrentDownloadService`) — `findOrCreate()` cria a pasta do anime na biblioteca no
   primeiro download.
@@ -112,4 +114,6 @@ provider e remoção em lote por raízes de um conjunto de pastas.
   `ON DELETE CASCADE` na DDL (`V2__create-catalog-tables.sql`) — a cascata de descendentes e
   arquivos ao deletar uma pasta é real. Já `anime.folder_id` (`V6__create-anime-table.sql`)
   **não tem** cascade — remover uma pasta com anime vinculado (`deleteFolder`) falha por
-  violação de FK; o anime precisa ser removido antes.
+  violação de FK; o anime precisa ser removido antes. A remoção do item do catálogo
+  (`DELETE /v1/metadata/folders/{folderId}`, no `anime`) faz isso; o `DELETE /v1/catalog/folders/{id}`
+  deste domínio só apaga as linhas.

@@ -70,7 +70,8 @@ conjunto inteiro de arquivos de uma pasta, usada pra saber quais arquivos já es
   `AnimeEpisodeService` consome `listVideoFilesOrderedByNaturalSortKey` direto; as duas
   resoluções de pairing da proposta do portal (anibridge e continuidade) listam os arquivos da
   pasta via `listByFolderOrderedByNaturalSortKey`, sem paginação e na mesma ordem natural da
-  listagem de episódios.
+  listagem de episódios; o `AnimeRemovalService` lista os arquivos de cada pasta via
+  `listByFolder` na remoção do item do catálogo.
 - `torrent` (`TorrentDownloadService`) — `listByFolder` pra achar o arquivo do episódio de cada
   download.
 - `utils.VideoFileLocationUtils` — resolve a localização em disco (direto se `LOCAL`, via

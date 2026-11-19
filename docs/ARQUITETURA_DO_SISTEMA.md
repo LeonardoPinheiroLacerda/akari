@@ -145,7 +145,8 @@ anilist         → cache (IntegrationCache)
 tmdb            → cache (IntegrationCache), setting
 anibridge       → tmdb
 anime           → anilist, tmdb, anibridge, mediafolder, videofile, setting, ingestion
-                  (extractor.EpisodeNumberExtractor), user
+                  (extractor.EpisodeNumberExtractor), user; cache, playback e torrent só na
+                  remoção do item do catálogo e no desvincular (AnimeRemovalService)
 playback        → videofile, mediaprobe, storageprovider, setting, cache (direto via
                   CacheService.findCacheItemByFileId, e indireto via utils pro path do arquivo),
                   user
@@ -157,10 +158,12 @@ torrent         → anime, anilist, mediafolder, videofile, storageprovider, ing
                   playback (PlaybackWorkspaceService)
 ```
 
-Nenhum domínio depende de `mediaprobe`, `cache`, `smartlist` ou `torrent` — são "topo" do grafo,
-consumidos só pela camada HTTP. `playback` e `notification` têm um consumidor só, o `torrent`:
-ele apaga a pasta de trabalho do torrent com `PlaybackWorkspaceService` e é o único produtor de
-notificação (nenhum domínio lê notificação de volta).
+Nenhum domínio depende de `mediaprobe` ou `smartlist` — são "topo" do grafo, consumidos só pela
+camada HTTP. `notification` tem um consumidor só, o `torrent`, único produtor de notificação (nenhum
+domínio lê notificação de volta). `playback` é usado pelo `torrent` (apaga a pasta de trabalho do
+torrent com `PlaybackWorkspaceService`) e pelo `anime`, que, com `cache` e `torrent`, é chamado só
+na remoção do item do catálogo e no desvincular (`AnimeRemovalService.removeFromCatalog`): encerra
+as reproduções, apaga as cópias do cache e tira do qBittorrent os downloads do anime em andamento.
 
 **Ciclos deliberados `videofile` ↔ `ingestion` e `anime` ↔ `ingestion`:** `ingestion` depende
 de `videofile` (lista e cria os arquivos de vídeo das pastas) e de `anime` (o step
@@ -179,7 +182,13 @@ usuário nas telas, sem o cliente combinar chamadas: o progresso de cada episód
 episódios (`AnimeEpisodeService` → `UserService.findWatchProgressByFiles`) e se o anime está na
 lista na franquia (`AnimeRelationsService` → `UserService.isInWatchlist`). Diferente dos ciclos com `ingestion`, é
 service a service — funciona porque os dois são beans `@ApplicationScoped` (o CDI injeta proxies),
-e é o único ciclo do grafo entre services.
+e foi o primeiro ciclo do grafo entre services.
+
+**Ciclo deliberado `anime` ↔ `torrent`:** `torrent` depende de `anime` pra vincular a pasta nova da
+biblioteca e montar os cards dos downloads, e `anime` depende de `torrent` só no
+`AnimeRemovalService`, na remoção do item do catálogo e no desvincular
+(`TorrentDownloadService.removeDownloads`): os registros dos downloads saem na cascata do anime, e
+um torrent em andamento ficaria órfão no qBittorrent. Service a service, como `anime` ↔ `user`.
 
 **Acoplamento atípico identificado:** o service de busca do TMDB (`tmdb.service.
 TmdbService`) expõe só 2 operações via `resource/` (`/v1/tmdb/search/movies` e

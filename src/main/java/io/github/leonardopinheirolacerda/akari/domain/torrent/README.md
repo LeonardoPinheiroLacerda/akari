@@ -50,7 +50,9 @@ episódios novos sozinho. Tags `TorrentSearch`, `TorrentDownload` e `TorrentTrac
 
 ## Módulos relacionados
 
-Nenhum domínio depende de `torrent`; ele é consumido pela camada HTTP. O portal usa a busca e o
+`anime` usa `TorrentDownloadService.removeDownloads` ao remover um item do catálogo e ao
+desvincular um anime: tira do qBittorrent os downloads do anime em andamento. O rastreio continua. Fora isso, `torrent` é consumido
+pela camada HTTP. O portal usa a busca e o
 rastreio; o app de TV usa `GET /v1/torrent/downloads` na fileira Novidades.
 
 ## Pontos de entrada

@@ -38,7 +38,8 @@ Cada faceta bem distinta tem seu próprio par resource/service, todos compartilh
 
 Eixo base:
 - Vincular anime (por `anilistId`) a uma pasta do catalog, buscando os dados na AniList (`bindAnimeToFolder`).
-- Remover a metadata de um anime, liberando a pasta (`deleteAnime`). Os animes `MANUAL_MEMBER` na franquia dele voltam pra `AUTO` (`Anime.resetManualMembers`).
+- Remover a metadata de um anime, liberando a pasta (`deleteAnime`). Os animes `MANUAL_MEMBER` na franquia dele voltam pra `AUTO` (`Anime.resetManualMembers`). O endpoint (`DELETE /v1/metadata/animes/{anilistId}`, `AnimeRemovalService.unbindAnime`) também tira do qBittorrent os downloads do anime em andamento: as releases saem na cascata do anime e o torrent ficaria baixando sem ninguém para movê-lo. Os episódios voltam a poder ser baixados; o rastreio de torrent continua.
+- Remover o item do catálogo (`DELETE /v1/metadata/folders/{folderId}`, `AnimeRemovalService.removeFromCatalog`): esquece a pasta, as subpastas e o anime vinculado, sem mexer nos arquivos do storage provider. Apaga as cópias do cache de vídeo, encerra as reproduções abertas e tira do qBittorrent os downloads em andamento; depois, numa transação, apaga os animes (`deleteAnime`) e as pastas — a cascata do banco leva arquivos, pareamentos, histórico, tarefas de ingestão, relações, listas e releases. Cada etapa pode ser repetida, então uma falha no meio se resolve chamando de novo. O rastreio de torrent continua: os episódios voltam a poder ser baixados, e o próximo episódio cadastra a pasta e o vínculo de novo. Uma ingestão futura que passe pela pasta também a cadastra de novo, sem vínculo; notificações antigas continuam.
 - Ler a metadata local por `anilistId` ou por `folderId` (`getAnime`, `getAnimeByFolder`).
 - Ressincronizar a metadata com a AniList, preservando pasta e atribuição de franquia (`syncAnime`).
 - Status de revisão gravado ao fim da task de ingestão da pasta (`updateReviewStatus`, chamado pela ingestão): `PENDING_REVIEW` quando a task terminou com todos os steps e o anime é filme, ou série com todo arquivo pareado; `PARTIAL` nos demais casos.
@@ -117,6 +118,7 @@ Episódios:
 
 **Externas (outros domínios), por service:**
 - `AnimeService`: `anilist.service.AnilistSearchService` (fetch/sync), `mediafolder.service.MediaFolderService` (resolve a pasta no bind).
+- `AnimeRemovalService`: `mediafolder.service.MediaFolderService` (subárvore e remoção das pastas), `videofile.service.VideoFileService` (arquivos), `cache.service.CacheService` (`deleteCacheItemsOfFiles`), `playback.service.PlaybackService` (`terminateSessionsOfFiles`), `torrent.service.TorrentDownloadService` (`removeDownloads`, na remoção do item e no desvincular). Fica separado do `AnimeService`, que vários domínios injetam, pra só esta faceta depender de `cache`, `playback` e `torrent`.
 - `AnimeRelationsService`: `anilist.service.AnilistSearchService` (busca vizinhos durante o sync em cascata).
 - `AnimeTmdbService`: `tmdb.service.TmdbService` (detalhes, imagens, traduções).
 - `AnimeTmdbOverridesFillService`: `setting.service.SettingService` (idiomas do título, da sinopse, do logo e de fallback); traduções e imagens do TMDB vêm pelo `AnimeTmdbService`.
@@ -130,7 +132,7 @@ Episódios:
 - `AnimeRelationsService`: `user.service.UserService` (`isInWatchlist` — `inWatchlist` da franquia com `userId`).
 - Model `Anime` referencia `mediafolder.model.MediaFolder` via `@OneToOne`.
 
-O acoplamento alto do domínio como um todo (8 domínios externos: `anilist`, `tmdb`, `anibridge`, `mediafolder`, `videofile`, `setting`, `user` e `ingestion`, este só pelo `EpisodeNumberExtractor`) é distribuído entre as facetas; a resolução do pairing (`anime/pairing`) é a parte mais acoplada (`anibridge`, `tmdb` e o extractor do `ingestion`), dividida em etapas pra que cada classe dependa só do que a sua etapa usa.
+O acoplamento alto do domínio como um todo (11 domínios externos: `anilist`, `tmdb`, `anibridge`, `mediafolder`, `videofile`, `setting`, `user`, `ingestion` — este só pelo `EpisodeNumberExtractor` —, e `cache`, `playback` e `torrent`, só na remoção do item do catálogo) é distribuído entre as facetas; a resolução do pairing (`anime/pairing`) é a parte mais acoplada (`anibridge`, `tmdb` e o extractor do `ingestion`), dividida em etapas pra que cada classe dependa só do que a sua etapa usa.
 
 ## Módulos relacionados
 

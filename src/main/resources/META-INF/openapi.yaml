@@ -1110,6 +1110,10 @@ paths:
       tags: [Anime]
       operationId: deleteAnime
       summary: Remove a metadata; a pasta volta a ficar livre
+      description: |
+        Também tira do qBittorrent os downloads do anime em andamento: os registros das releases
+        saem com o anime, e os episódios voltam a poder ser baixados. O rastreio de torrent
+        continua.
       responses:
         '204':
           $ref: '#/components/responses/AnimeDeleted'
@@ -1117,6 +1121,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
 
   /v1/metadata/animes/{anilistId}/sync:
     parameters:
@@ -1218,6 +1224,33 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+
+  /v1/metadata/folders/{folderId}:
+    parameters:
+      - $ref: '#/components/parameters/FolderIdPathParam'
+    delete:
+      tags: [Anime]
+      operationId: removeFromCatalog
+      summary: Remove o item do catálogo, sem mexer nos arquivos
+      description: |
+        Esquece a pasta e as subpastas: apaga os arquivos de vídeo cadastrados, o pareamento TMDB,
+        o histórico de visualização, as tarefas de ingestão e o anime vinculado (metadata,
+        relações, listas dos perfis e o histórico de downloads de torrent, que volta a permitir
+        baixar os episódios). Também apaga as cópias do cache de vídeo, encerra as reproduções
+        abertas e tira do qBittorrent os downloads do anime em andamento.
+
+        Os arquivos no storage provider não são tocados: uma ingestão que passe pela pasta depois
+        a cadastra de novo, sem vínculo. O rastreio de torrent continua — o próximo episódio
+        cadastra a pasta e o vínculo de novo. Notificações antigas sobre o item continuam.
+      responses:
+        '204':
+          $ref: '#/components/responses/CatalogItemRemoved'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+        '502':
+          $ref: '#/components/responses/BadGateway'
 
   /v1/metadata/folders/{folderId}/anime:
     parameters:
@@ -3019,6 +3052,8 @@ components:
             $ref: '#/components/schemas/AnimeResponse'
     AnimeDeleted:
       description: Metadata do anime removida
+    CatalogItemRemoved:
+      description: Item removido do catálogo
     AnimeRelationGraphOk:
       description: Grafo (nodes + edges) alcançado a partir da raiz
       content:

@@ -112,6 +112,12 @@ anibridge, franquias/relações entre animes).
     na biblioteca (provider `LOCAL` da preferência `torrent.library-provider-id`), ingerido e
     notificado. O app de TV lista os downloads na fileira Novidades. Só toca o arquivo já
     ingerido, pelo fluxo de reprodução normal.
+13. **Remoção do item do catálogo** (`Anime`, `DELETE /v1/metadata/folders/{folderId}`) → o admin
+    faz o akari esquecer uma pasta, as subpastas e o anime vinculado: registros do catálogo,
+    metadata, pareamentos, histórico e listas dos perfis, histórico de downloads de torrent, cópias
+    do cache e reproduções abertas; os downloads em andamento saem do qBittorrent. Os arquivos no
+    storage provider não são tocados, e o rastreio de torrent continua: o próximo episódio cadastra
+    a pasta e o vínculo de novo, assim como uma ingestão que passe pela pasta.
 
 ## Atores envolvidos
 

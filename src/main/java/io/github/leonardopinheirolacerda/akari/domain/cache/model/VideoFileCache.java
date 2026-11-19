@@ -81,6 +81,18 @@ public class VideoFileCache extends PanacheEntityBase {
     }
 
     /**
+     * Busca as linhas de cache de qualquer um dos arquivos informados.
+     *
+     * @param videoFileIds ids dos arquivos no catalog
+     * @return as linhas existentes, em qualquer status
+     */
+    public static List<VideoFileCache> findByVideoFileIds(List<Integer> videoFileIds) {
+        return VideoFileCache
+                .find("videoFile.id in ?1", videoFileIds)
+                .list();
+    }
+
+    /**
      * Busca as linhas atualmente baixando.
      *
      * @return as linhas {@code DOWNLOADING}; esperado no máximo uma, dado o slot serial da
