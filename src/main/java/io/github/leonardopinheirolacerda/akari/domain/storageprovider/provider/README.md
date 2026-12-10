@@ -5,7 +5,7 @@
 Subpacote de implementação dentro de `storageprovider`, separado por responsabilidade (não por
 domínio): concentra tudo que lida com o backend concreto de cada tipo de provider — a escolha
 da implementação certa, a comunicação com o rclone rcd e o mecanismo de obscurecimento de
-credenciais. Existe porque `storageprovider` tem múltiplos "providers" (LOCAL, MEGA) com
+credenciais. Existe porque `storageprovider` tem múltiplos "providers" (LOCAL, MEGA, SMB) com
 configs e protocolos de acesso diferentes; o resto do domínio (`service`, `resource`) não
 precisa saber desses detalhes.
 
@@ -27,14 +27,15 @@ precisa saber desses detalhes.
   assíncrona, status de job, interrupção de job, progresso de transferência, obscure, health
   check).
 - **Client remoto genérico via rclone** — `RemoteStorageProviderClient` (base abstrata;
-  `MegaStorageProviderClient` é a única subclasse hoje).
+  subclasses `MegaStorageProviderClient` e `SmbStorageProviderClient`).
 - **Importação de arquivos** — `importFiles(sourceDir, relativeDir)` move os arquivos de um
   diretório local para dentro do provider, preservando subpastas e substituindo o que já existe.
   Só `LOCAL` implementa; remoto lança `UnsupportedOperationException`. Usado pelo `torrent` ao fim
   de cada download.
 - **Client local puro Java NIO** — `LocalStorageProviderClient.impl` (sem rclone, sem rede).
 - **Schemas de config tipados** — `config/LocalConfig` (`rootPath`), `config/MegaConfig`
-  (`email`, `password` com `@Obscure`); resolvidos por `StorageProviderConfigs`.
+  (`email`, `password` com `@Obscure`), `config/SmbConfig` (`host`, `username`, `password` com
+  `@Obscure`); resolvidos por `StorageProviderConfigs`.
 - **Modelo de item listado** — `model/StorageItem`, com helpers de árvore (`withSyntheticRoot`,
   `sortedByDepth`) usados por quem consome listagens (ex.: ingestion).
 
@@ -71,13 +72,14 @@ precisa saber desses detalhes.
 
 ## Fluxos importantes
 
-### Escolha de implementação: LOCAL vs MEGA/rclone
+### Escolha de implementação: LOCAL vs MEGA/SMB via rclone
 
 `StorageProviderClientFactory.getClient` faz um `switch` sobre `storageProvider.type`:
 
 ```java
 return switch (storageProvider.type) {
     case MEGA -> new MegaStorageProviderClient(storageProvider, storageItemMapper, rcloneClient);
+    case SMB -> new SmbStorageProviderClient(storageProvider, storageItemMapper, rcloneClient);
     case LOCAL -> new LocalStorageProviderClient(storageProvider.config);
 };
 ```
@@ -87,11 +89,16 @@ return switch (storageProvider.type) {
   descriptor (`fs`) do rclone a partir da config (`:mega,user=<email>,pass=<password>:`) via
   `getProviderFs`. `resolveLocalPath` sempre devolve vazio — provider remoto nunca tem path
   físico direto, só cache.
+- `SMB` instancia `SmbStorageProviderClient`, outra subclasse de `RemoteStorageProviderClient`
+  com o mesmo comportamento, montando o `fs` como `:smb,host=<host>,user=<username>,pass=<password>:`.
+  `host` é só o hostname ou IP, sem `smb://` nem compartilhamento; a raiz lista os
+  compartilhamentos do servidor, então todo path começa pelo nome do compartilhamento
+  (ex.: `akari/Animes/...`).
 - `LOCAL` instancia `LocalStorageProviderClient`, que não toca rclone nem rede: lê `rootPath` da
   config e opera com `java.nio.file.Files` (listagem, walk de árvore, `probeContentType`).
   `downloadFile` lança `UnsupportedOperationException` — local não tem o que baixar.
 - A fábrica não cacheia instâncias: cada chamada cria um client novo. O `RcloneClient` injetado
-  (um REST client CDI) é reaproveitado entre instâncias de `MegaStorageProviderClient` criadas na
+  (um REST client CDI) é reaproveitado entre as instâncias de client remoto criadas na
   mesma chamada da fábrica.
 - Se novos tipos de provider forem adicionados, o `switch` exaustivo sobre o enum
   `StorageProviderType` força a implementação de um novo `case` (erro de compilação caso
@@ -131,7 +138,7 @@ return switch (storageProvider.type) {
   sem precisar de volume compartilhado entre containers). O script sobe
   `rclone rcd --rc-no-auth --rc-addr 127.0.0.1:5572`, sem autenticação no rc — por isso
   `RcloneClient` não carrega nenhuma credencial de acesso ao próprio rcd, só credenciais do
-  backend remoto (MEGA) dentro do `fs` de cada chamada.
+  backend remoto (MEGA, SMB) dentro do `fs` de cada chamada.
 - `RcloneClient` é "transporte cru": não faz retry, não traduz exceções. Quem chama
   (`RemoteStorageProviderClient`, `ObscureFieldApplier`, `StorageProviderService`) captura
   `ProcessingException`/`WebApplicationException` e embrulha em `IntegrationException` quando
@@ -143,11 +150,11 @@ return switch (storageProvider.type) {
 
 ## Arquivos críticos
 
-- `StorageProviderClientFactory.java` — ponto único de decisão LOCAL vs MEGA.
+- `StorageProviderClientFactory.java` — ponto único de decisão LOCAL vs MEGA/SMB.
 - `processor/ObscureFieldApplier.java` — obscurecimento + validação de config.
 - `client/RcloneClient.java` — contrato REST com o rcd.
 - `client/RemoteStorageProviderClient.java` — lógica compartilhada de qualquer backend rclone
-  (hoje só MEGA).
+  (MEGA e SMB).
 - `client/impl/LocalStorageProviderClient.java` — implementação 100% local, sem rclone.
 - `annotation/Obscure.java` — marcador usado por reflection no `ObscureFieldApplier`.
 
@@ -169,7 +176,8 @@ return switch (storageProvider.type) {
   default do REST client MicroProfile/Quarkus. **Aceito** (confirmado pelo mantenedor): o default
   é suficiente, não é dívida técnica.
 - `RemoteStorageProviderClient` é genérico o suficiente para outros backends do rclone (ex.:
-  Google Drive, S3) bastar implementar `getProviderFs`; hoje só existe `MegaStorageProviderClient`.
+  Google Drive, S3) bastar implementar `getProviderFs`; hoje existem `MegaStorageProviderClient` e
+  `SmbStorageProviderClient`.
   **Há intenção real** (confirmado pelo mantenedor) de adicionar outros backends rclone no futuro
   — a generalidade atual não é incidental, é preparo deliberado para essa evolução.
 - O obscurecimento via `@Obscure`/reflection só age sobre campos de primeiro nível do record de

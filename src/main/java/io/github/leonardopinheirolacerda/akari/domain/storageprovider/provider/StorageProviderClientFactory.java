@@ -5,6 +5,7 @@ import io.github.leonardopinheirolacerda.akari.domain.storageprovider.provider.m
 import io.github.leonardopinheirolacerda.akari.domain.storageprovider.model.StorageProvider;
 import io.github.leonardopinheirolacerda.akari.domain.storageprovider.provider.client.impl.LocalStorageProviderClient;
 import io.github.leonardopinheirolacerda.akari.domain.storageprovider.provider.client.impl.MegaStorageProviderClient;
+import io.github.leonardopinheirolacerda.akari.domain.storageprovider.provider.client.impl.SmbStorageProviderClient;
 import io.github.leonardopinheirolacerda.akari.domain.storageprovider.provider.client.StorageProviderClient;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -13,7 +14,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
  * Resolve, a partir do {@code type} de um {@link StorageProvider}, a implementação concreta de
- * {@link StorageProviderClient} capaz de operar sobre ele (MEGA via rclone, ou disco local).
+ * {@link StorageProviderClient} capaz de operar sobre ele (MEGA ou SMB via rclone, ou disco local).
  */
 @ApplicationScoped
 public class StorageProviderClientFactory {
@@ -29,7 +30,8 @@ public class StorageProviderClientFactory {
      * Resolve o client pro provider informado.
      *
      * @param storageProvider provider cujo client será resolvido
-     * @return {@link MegaStorageProviderClient} para {@code MEGA}, ou
+     * @return {@link MegaStorageProviderClient} para {@code MEGA},
+     *         {@link SmbStorageProviderClient} para {@code SMB}, ou
      *         {@link LocalStorageProviderClient} para {@code LOCAL} — uma instância nova a
      *         cada chamada, não cacheada
      */
@@ -38,6 +40,7 @@ public class StorageProviderClientFactory {
 
         return switch (storageProvider.type) {
             case MEGA -> new MegaStorageProviderClient(storageProvider, storageItemMapper, rcloneClient);
+            case SMB -> new SmbStorageProviderClient(storageProvider, storageItemMapper, rcloneClient);
             case LOCAL -> new LocalStorageProviderClient(storageProvider.config);
         };
     }

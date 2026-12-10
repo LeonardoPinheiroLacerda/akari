@@ -27,7 +27,7 @@ import jakarta.ws.rs.WebApplicationException;
 import org.eclipse.microprofile.rest.client.inject.RestClient;
 
 /**
- * Cadastro, config e saúde dos storage providers (MEGA via rclone, ou disco local).
+ * Cadastro, config e saúde dos storage providers (MEGA ou SMB via rclone, ou disco local).
  *
  * <p>A config de cada provider é um {@code Map<String, String>} cujo shape varia por
  * {@code type} (ver {@link StorageProviderConfigs}); campos sensíveis são obscurecidos via

@@ -206,7 +206,7 @@ raio de impacto em 2 domínios além do seu próprio resource.
   específica do Postgres (`TIMESTAMPTZ`) que o H2 não entende; o schema de teste é gerado pelo
   próprio Hibernate a partir do mapeamento das entidades (`%test.quarkus.hibernate-orm.
   database.generation=drop-and-create`, Flyway desligado só no profile de teste).
-- **rclone (`rcd` local, não containerizado)** — obrigatório para qualquer storage provider `MEGA`:
+- **rclone (`rcd` local, não containerizado)** — obrigatório para qualquer storage provider `MEGA` ou `SMB`:
   resolve listagem/download remoto (`RcloneClient`) e obscurece credenciais sensíveis
   (`POST /core/obscure`) antes de persistir. Roda fora de container de propósito, para compartilhar
   o filesystem do host com a aplicação (relevante para `cache.dir`). Confirmado em código: sobe

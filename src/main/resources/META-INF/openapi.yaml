@@ -31,6 +31,8 @@ tags:
 
       - `MEGA` — remoto, acessado via rclone. Os arquivos são baixados para o cache local antes
         do playback.
+      - `SMB` — compartilhamento de rede SMB, remoto, acessado via rclone. Os arquivos são
+        baixados para o cache local antes do playback.
       - `LOCAL` — diretório no disco do servidor, lido direto do caminho real, sem rclone e sem
         cache.
 
@@ -3413,10 +3415,11 @@ components:
       type: string
       description: |
         Tipo do provider. Cada valor implica um schema de `config` distinto (ex.: `MEGA`
-        exige `email`+`password`; `LOCAL` exige `rootPath`). Novos providers vão surgir aqui
-        à medida que forem suportados.
+        exige `email`+`password`; `SMB` exige `host`+`username`+`password`; `LOCAL` exige
+        `rootPath`). Novos providers vão surgir aqui à medida que forem suportados.
       enum:
         - MEGA
+        - SMB
         - LOCAL
 
     StorageProviderConfig:
@@ -3424,7 +3427,9 @@ components:
       description: |
         Configuração do provider — mapa livre de string→string. O conjunto de chaves
         obrigatórias depende de `type`. Para `MEGA`: `email` (obrigatório), `password`
-        (obrigatório, será obscurecido antes de persistir). Para `LOCAL`: `rootPath`
+        (obrigatório, será obscurecido antes de persistir). Para `SMB`: `host` (obrigatório),
+        `username` (obrigatório), `password` (obrigatório, será obscurecido antes de
+        persistir). Para `LOCAL`: `rootPath`
         (obrigatório, diretório raiz absoluto dos arquivos no disco do servidor).
       additionalProperties:
         type: string

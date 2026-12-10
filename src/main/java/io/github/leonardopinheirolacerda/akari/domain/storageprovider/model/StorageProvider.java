@@ -21,10 +21,10 @@ import org.hibernate.type.SqlTypes;
 
 /**
  * Fonte de arquivos de vídeo persistida na tabela {@code storage_provider} — local (disco do
- * servidor) ou remota (ex.: MEGA, via rclone).
+ * servidor) ou remota (MEGA ou SMB, via rclone).
  *
  * <p>{@code config} guarda os campos exigidos pelo {@code type} (ver {@code LocalConfig}/
- * {@code MegaConfig}) como JSON livre; campos marcados {@code @Obscure} nesses records chegam
+ * {@code MegaConfig}/{@code SmbConfig}) como JSON livre; campos marcados {@code @Obscure} nesses records chegam
  * aqui já obscurecidos pelo rclone, nunca em claro.
  */
 @Entity

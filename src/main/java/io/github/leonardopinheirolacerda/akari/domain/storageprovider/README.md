@@ -3,7 +3,7 @@
 ## Objetivo do módulo
 
 Cadastro e gestão dos provedores de armazenamento de onde vêm os arquivos de vídeo: `LOCAL`
-(diretório no disco do servidor) e `MEGA` (remoto, acessado via rclone). Expõe CRUD de
+(diretório no disco do servidor), `MEGA` e `SMB` (remotos, acessados via rclone). Expõe CRUD de
 providers, atualização de config e checagem de saúde/conectividade em
 `/v1/storage/providers`.
 
@@ -92,7 +92,7 @@ independente do tipo, chama `client.checkConnection()`, que nunca lança: devolv
 - `service/StorageProviderService.java` — toda a regra de negócio do domínio.
 - `model/StorageProvider.java` — entidade Panache; `config` é `Map<String,String>` persistido
   como JSON, schema dependente de `type`.
-- `provider/StorageProviderClientFactory.java` — ponto de resolução LOCAL vs MEGA (detalhado em
+- `provider/StorageProviderClientFactory.java` — ponto de resolução LOCAL vs MEGA/SMB (detalhado em
   `provider/README.md`).
 - `provider/processor/ObscureFieldApplier.java` — obscurecimento + validação de config antes de
   persistir.

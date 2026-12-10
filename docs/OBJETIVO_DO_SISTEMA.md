@@ -10,7 +10,7 @@
 
 akari é um backend de **catálogo e reprodução de vídeo (foco em anime)** que:
 
-1. ingere o conteúdo de um ou mais *storage providers* (disco local ou MEGA via rclone);
+1. ingere o conteúdo de um ou mais *storage providers* (disco local, ou MEGA e SMB via rclone);
 2. organiza esse conteúdo num catálogo de pastas (`MediaFolder`) e arquivos de vídeo (`VideoFile`);
 3. enriquece esse catálogo com metadata de anime vinda de fontes externas (AniList e TMDB),
    vinculando cada pasta ingerida a uma ficha de anime;
@@ -35,7 +35,7 @@ anibridge, franquias/relações entre animes).
   temporada — o domínio `anibridge` resolve esse mapeamento usando um dataset de mapeamento mantido
   externamente (releases do GitHub).
 - **Acesso a arquivo remoto sem reprodução nativa de streaming.** Arquivos em um provider remoto
-  (MEGA) não podem ser servidos como stream diretamente — o sistema baixa para um cache local
+  (MEGA, SMB) não podem ser servidos como stream diretamente — o sistema baixa para um cache local
   (fila serial, eviction LRU por espaço) antes de permitir reprodução ou probe de metadados
   técnicos.
 - **Formatos de vídeo não reproduzíveis diretamente no cliente.** O domínio `playback` resolve isso
@@ -53,8 +53,8 @@ anibridge, franquias/relações entre animes).
 
 ## Principais fluxos de negócio
 
-1. **Cadastro de storage provider** (`StorageProvider`) → admin registra um provider `LOCAL` ou
-   `MEGA` com configuração tipada; campos sensíveis são obscurecidos antes de persistir.
+1. **Cadastro de storage provider** (`StorageProvider`) → admin registra um provider `LOCAL`,
+   `MEGA` ou `SMB` com configuração tipada; campos sensíveis são obscurecidos antes de persistir.
 2. **Ingestão** (`Ingestion`) → o sistema varre o subtree do provider e registra no catálogo as
    pastas e os arquivos de vídeo novos, preservando os existentes, e cria uma tarefa por pasta
    (`IngestionTask`). O que sumiu do provider não é removido. Não há passo manual de "importar"
@@ -137,7 +137,7 @@ anibridge, franquias/relações entre animes).
   (portal web, app) para navegar o catálogo, buscar metadata e reproduzir vídeo. O contrato não
   modela esse ator como uma entidade de domínio, apenas como consumidor HTTP.
 - **Sistemas externos integrados**: AniList (GraphQL, metadata de anime), TMDB (REST, metadata de
-  filme/série), MEGA via rclone (storage remoto), GitHub (dataset de mapeamento de episódios do
+  filme/série), MEGA e SMB via rclone (storage remoto), GitHub (dataset de mapeamento de episódios do
   `anibridge`), ffprobe/ffmpeg (binários externos para probe e transcode), provedores de
   torrent (nyaa.si, por webscrap), qBittorrent e gluetun (VPN por onde saem o scrape e os
   downloads).
@@ -149,7 +149,7 @@ anibridge, franquias/relações entre animes).
 
 ## Funcionalidades centrais
 
-- Cadastro e health-check de storage providers (`LOCAL`, `MEGA`).
+- Cadastro e health-check de storage providers (`LOCAL`, `MEGA`, `SMB`).
 - Ingestão de catálogo (pastas/arquivos) a partir do storage provider.
 - Cache local de arquivos remotos com fila serial e eviction LRU.
 - Probe de metadados técnicos de vídeo (container/streams) via ffprobe.
@@ -186,7 +186,7 @@ lista por pessoa, sem autenticação) — o auth futuro é *single-tenant* (prot
   (transcode) — configuráveis via `akari.mediaprobe.ffprobe.binary` e
   `akari.playback.ffmpeg.binary`.
 - Depende de uma instância local do `rclone rcd` (não containerizada — propositalmente, para
-  enxergar o mesmo filesystem do host que a aplicação) para operações no storage provider `MEGA`
+  enxergar o mesmo filesystem do host que a aplicação) para operações nos storage providers `MEGA` e `SMB`
   e para obscurecer credenciais sensíveis.
 - Integra três APIs externas sobre a rede: AniList (GraphQL público, sem autenticação), TMDB
   (REST, autenticado por token vindo de uma preferência administrativa) e a API do GitHub (só para

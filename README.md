@@ -1,7 +1,7 @@
 # akari
 
 Backend de catálogo e reprodução de vídeo com foco em anime: ingere o conteúdo de storage
-providers (disco local ou MEGA via rclone), organiza em um catálogo de pastas/arquivos, enriquece
+providers (disco local, ou MEGA e SMB via rclone), organiza em um catálogo de pastas/arquivos, enriquece
 com metadata de anime (AniList + TMDB) e serve a reprodução via transcode HLS sob demanda, com
 cache local de arquivos remotos.
 
@@ -41,7 +41,7 @@ Quarkus, visite <https://quarkus.io/>.
     sem ela. Quando um download termina, o akari move os arquivos para a pasta do anime no storage
     provider `LOCAL` da preferência `torrent.library-provider-id` e remove o torrent do
     qBittorrent. Trocar essa preferência não exige mexer no compose.
-- **rclone rcd** — necessário só para usar um storage provider `MEGA` (obscurecimento de
+- **rclone rcd** — necessário só para usar um storage provider `MEGA` ou `SMB` (obscurecimento de
   credenciais e acesso remoto). Suba com `./rclone-rcd.sh`: ele roda **fora** de container, de
   propósito, para enxergar o mesmo filesystem do host que a aplicação (relevante para `cache.dir`).
   Escuta em `127.0.0.1:5572`, o endereço padrão esperado por `quarkus.rest-client.rclone.url`.
