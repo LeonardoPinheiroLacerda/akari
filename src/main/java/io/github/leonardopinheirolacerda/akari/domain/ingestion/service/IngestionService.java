@@ -88,7 +88,7 @@ public class IngestionService {
      * {@link Ingestion} com uma {@code IngestionTask} por pasta com vídeo.
      *
      * <p>Fluxo: valida o TMDB configurado e o provider → lista a árvore remota a partir de
-     * {@code rootPath}, acrescentando o próprio {@code rootPath} como pasta (o {@code listTree}
+     * {@code rootPath}, acrescentando o próprio {@code rootPath} como pasta (o {@code listDirectoryTree}
      * só devolve descendentes) → persiste a {@link Ingestion} como {@code PENDING} → pra cada
      * pasta, da mais rasa pra mais funda, cria a {@code MediaFolder} se não existir (transação
      * própria), lista os vídeos diretos dela e submete a criação da task numa thread virtual.
@@ -120,10 +120,7 @@ public class IngestionService {
 
         final String rootPath = Objects.requireNonNullElse(ingestSubtreeRequest.getRootPath(), "");
 
-        final List<StorageItem> storageDirs = client.listTree(rootPath)
-                .stream()
-                .filter(StorageItem::isDir)
-                .toList();
+        final List<StorageItem> storageDirs = client.listDirectoryTree(rootPath);
 
         final List<StorageItem> withSyntheticRoot = StorageItem.withSyntheticRoot(rootPath, storageDirs);
 
@@ -200,10 +197,7 @@ public class IngestionService {
 
         final List<StorageItem> remoteDirs;
         try {
-            remoteDirs = client.listTree(normalizedRootPath)
-                    .stream()
-                    .filter(StorageItem::isDir)
-                    .toList();
+            remoteDirs = client.listDirectoryTree(normalizedRootPath);
 
         } catch (RuntimeException e) {
             Log.errorf(e, "Falha ao listar o provider %d (rootPath=%s)", providerId, normalizedRootPath);

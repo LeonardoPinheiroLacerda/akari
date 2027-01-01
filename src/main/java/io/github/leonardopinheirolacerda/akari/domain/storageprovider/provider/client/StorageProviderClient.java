@@ -41,12 +41,12 @@ public interface StorageProviderClient {
     List<StorageItem> listChildVideos(String path);
 
     /**
-     * Lista toda a subárvore a partir do path informado, recursivamente.
+     * Lista todas as pastas da subárvore a partir do path informado, recursivamente.
      *
      * @param path path do diretório raiz da varredura, relativo à raiz do provider
-     * @return todos os itens da subárvore (arquivos e diretórios)
+     * @return todas as pastas da subárvore (sem os arquivos e sem o próprio {@code path})
      */
-    List<StorageItem> listTree(String path);
+    List<StorageItem> listDirectoryTree(String path);
 
     /**
      * Baixa um arquivo remoto pro cache local, de forma assíncrona.

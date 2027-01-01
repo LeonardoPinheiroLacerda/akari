@@ -143,7 +143,7 @@ reflete o que está sendo gravado. Sem nenhum inscrito, `publish*` sai antes de 
 
 1. Síncrona, na thread da requisição: valida TMDB configurado (`400`) e provider existente
    (`404`) → lista a árvore remota a partir de `rootPath` (`null` vira a raiz do provider) e
-   acrescenta o próprio `rootPath` como pasta (`StorageItem.withSyntheticRoot` — o `listTree` só
+   acrescenta o próprio `rootPath` como pasta (`StorageItem.withSyntheticRoot` — o `listDirectoryTree` só
    devolve descendentes) → ordena da pasta mais rasa pra mais funda (`StorageItem.sortedByDepth`)
    → persiste a `Ingestion` como `PENDING` (transação própria) → pra cada pasta, nessa ordem,
    `MediaFolderService.findOrCreate` (transação própria) e lista os vídeos diretos dela.

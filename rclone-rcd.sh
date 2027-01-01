@@ -16,8 +16,12 @@ mkdir -p "$LOG_DIR"
 
 echo "rcd escutando em 127.0.0.1:5572, log em $LOG_FILE"
 
+# --low-level-retries 2: o padrão (10) faz o rclone insistir ~20 s antes de desistir de um
+# compartilhamento SMB sem permissão, atrasando a listagem de pastas da ingestão. Vale pra todas
+# as operações, inclusive downloads: um erro transitório ganha 2 tentativas em vez de 10.
 exec rclone rcd \
     --rc-no-auth \
     --rc-addr 127.0.0.1:5572 \
+    --low-level-retries 2 \
     --log-file "$LOG_FILE" \
     --log-level INFO

@@ -94,6 +94,16 @@ return switch (storageProvider.type) {
   `host` é só o hostname ou IP, sem `smb://` nem compartilhamento; a raiz lista os
   compartilhamentos do servidor, então todo path começa pelo nome do compartilhamento
   (ex.: `akari/Animes/...`).
+- Pastas sem permissão de leitura são esperadas no SMB (compartilhamentos do servidor fora do
+  alcance do usuário, de propósito, e a `#recycle` do Synology, restrita a administradores). Como
+  o rclone falha a listagem recursiva inteira por causa de uma única pasta ilegível, o
+  `RemoteStorageProviderClient.listDirectoryTree` cai para a listagem subpasta por subpasta
+  quando a recursiva falha, testa cada subpasta com uma listagem rasa e pula (com `WARN`) as que
+  não abrem. Na raiz ela já vai compartilhamento por compartilhamento, porque o rclone insiste
+  ~20 s antes de desistir de um compartilhamento sem permissão. Falha ao listar o próprio path
+  pedido continua subindo.
+- `listDirectoryTree` devolve só as pastas: no remoto, pede ao rclone com `dirsOnly`, sem
+  trafegar os arquivos (os vídeos de cada pasta vêm de `listChildVideos`, à parte).
 - `LOCAL` instancia `LocalStorageProviderClient`, que não toca rclone nem rede: lê `rootPath` da
   config e opera com `java.nio.file.Files` (listagem, walk de árvore, `probeContentType`).
   `downloadFile` lança `UnsupportedOperationException` — local não tem o que baixar.

@@ -45,6 +45,8 @@ Quarkus, visite <https://quarkus.io/>.
   credenciais e acesso remoto). Suba com `./rclone-rcd.sh`: ele roda **fora** de container, de
   propósito, para enxergar o mesmo filesystem do host que a aplicação (relevante para `cache.dir`).
   Escuta em `127.0.0.1:5572`, o endereço padrão esperado por `quarkus.rest-client.rclone.url`.
+  Sobe com `--low-level-retries 2` (o padrão é 10), para que um compartilhamento SMB sem
+  permissão seja recusado rápido em vez de em ~20 s.
 - **ffprobe / ffmpeg** — binários resolvidos via `PATH` por padrão; configuráveis por caminho
   absoluto via `akari.mediaprobe.ffprobe.binary` e `akari.playback.ffmpeg.binary`.
 - Nenhuma credencial de integração externa (AniList é público; TMDB exige token) é configurada por

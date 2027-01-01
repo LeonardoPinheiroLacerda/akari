@@ -9,9 +9,11 @@ import io.github.leonardopinheirolacerda.akari.domain.storageprovider.provider.m
 import io.github.leonardopinheirolacerda.akari.domain.storageprovider.model.StorageProvider;
 import io.github.leonardopinheirolacerda.akari.domain.storageprovider.provider.model.StorageItem;
 import io.quarkus.logging.Log;
+import jakarta.ws.rs.WebApplicationException;
 import lombok.RequiredArgsConstructor;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -39,7 +41,7 @@ public abstract class RemoteStorageProviderClient implements StorageProviderClie
      */
     @Override
     public List<StorageItem> listChildren(String path) {
-        return list(path, false);
+        return list(path, false, false);
     }
 
     /**
@@ -50,7 +52,7 @@ public abstract class RemoteStorageProviderClient implements StorageProviderClie
      */
     @Override
     public List<StorageItem> listChildDirectories(String path) {
-        return list(path, false)
+        return list(path, false, false)
                 .stream()
                 .filter(StorageItem::isDir)
                 .toList();
@@ -64,7 +66,7 @@ public abstract class RemoteStorageProviderClient implements StorageProviderClie
      */
     @Override
     public List<StorageItem> listChildVideos(String path) {
-        return list(path, false)
+        return list(path, false, false)
                 .stream()
                 .filter(item -> !item.isDir())
                 .filter(item -> item.mimeType() != null && item.mimeType().startsWith("video/"))
@@ -72,14 +74,33 @@ public abstract class RemoteStorageProviderClient implements StorageProviderClie
     }
 
     /**
-     * Lista toda a árvore do path, descendo recursivamente em subdiretórios.
+     * Lista todas as pastas da árvore do path, descendo recursivamente em subdiretórios. Pede ao
+     * rclone só os diretórios ({@code dirsOnly}), sem trafegar os arquivos.
+     *
+     * <p>O rclone falha a listagem recursiva inteira se uma única pasta da árvore não puder ser
+     * lida (ex.: um compartilhamento SMB sem permissão pro usuário, ou a {@code #recycle} do
+     * Synology, restrita a administradores). Nesse caso a listagem desce um nível e tenta cada
+     * subpasta separadamente, pulando as que não abrem. Cada subpasta é testada antes com uma
+     * listagem rasa (barata), pra que uma pasta sem permissão seja recusada uma vez só.
+     *
+     * <p>Na raiz, a listagem já vai subpasta por subpasta: no SMB a raiz lista os
+     * compartilhamentos, e o rclone insiste por ~20 s antes de desistir de um compartilhamento
+     * sem permissão — uma recursiva a partir da raiz pagaria esse tempo só pra falhar.
+     *
+     * <p>Uma falha ao listar o próprio {@code path} (credencial inválida, path inexistente)
+     * continua subindo.
      *
      * @param path path relativo à raiz do provider
-     * @return todos os itens da subárvore, achatados numa lista só
+     * @return todas as pastas da subárvore legível, achatadas numa lista só
      */
     @Override
-    public List<StorageItem> listTree(String path) {
-        return list(path, true);
+    public List<StorageItem> listDirectoryTree(String path) {
+        final List<StorageItem> childDirectories = list(path, false, true);
+
+        if (path.isEmpty()) {
+            return listDirectoryTreeByChildren(childDirectories);
+        }
+        return listSubtree(path, childDirectories);
     }
 
     /**
@@ -132,7 +153,7 @@ public abstract class RemoteStorageProviderClient implements StorageProviderClie
     @Override
     public boolean checkConnection() {
         try {
-            list("", false);
+            list("", false, false);
             return true;
         } catch (Exception e) {
             Log.warnf(e, "Falha ao conectar no storage provider %d via rclone", this.storageProvider.id);
@@ -164,10 +185,35 @@ public abstract class RemoteStorageProviderClient implements StorageProviderClie
      */
     protected abstract String getProviderFs(Map<String, String> config);
 
-    private List<StorageItem> list(String path, boolean recursive) {
-        Log.infof("Listando \"%s\" no storage provider %d (recursivo=%s)", path, this.storageProvider.id, recursive);
+    private List<StorageItem> listDirectoryTreeByChildren(List<StorageItem> childDirectories) {
+        final List<StorageItem> tree = new ArrayList<>(childDirectories);
 
-        final RcloneListOptionsRequest options = new RcloneListOptionsRequest(recursive);
+        for (StorageItem childDirectory : childDirectories) {
+            final List<StorageItem> grandchildDirectories;
+            try {
+                grandchildDirectories = list(childDirectory.path(), false, true);
+            } catch (WebApplicationException e) {
+                Log.warnf("Pasta \"%s\" do storage provider %d não pôde ser lida e foi ignorada: %s", childDirectory.path(), this.storageProvider.id, e.getMessage());
+                continue;
+            }
+            tree.addAll(listSubtree(childDirectory.path(), grandchildDirectories));
+        }
+        return tree;
+    }
+
+    private List<StorageItem> listSubtree(String path, List<StorageItem> childDirectories) {
+        try {
+            return list(path, true, true);
+        } catch (WebApplicationException e) {
+            Log.warnf("Listagem recursiva de \"%s\" no storage provider %d falhou; listando subpasta por subpasta", path, this.storageProvider.id);
+            return listDirectoryTreeByChildren(childDirectories);
+        }
+    }
+
+    private List<StorageItem> list(String path, boolean recursive, boolean dirsOnly) {
+        Log.infof("Listando \"%s\" no storage provider %d (recursivo=%s, só pastas=%s)", path, this.storageProvider.id, recursive, dirsOnly);
+
+        final RcloneListOptionsRequest options = new RcloneListOptionsRequest(recursive, dirsOnly);
 
         final String providerFs = getProviderFs(this.storageProvider.config);
 

@@ -97,15 +97,15 @@ public class LocalStorageProviderClient implements StorageProviderClient {
     }
 
     /**
-     * Lista toda a árvore do path, descendo recursivamente em subdiretórios.
+     * Lista todas as pastas da árvore do path, descendo recursivamente em subdiretórios.
      *
      * @param path path relativo a {@code root}
-     * @return todos os itens da subárvore (sem incluir o próprio {@code path}); lista vazia se
+     * @return todas as pastas da subárvore (sem incluir o próprio {@code path}); lista vazia se
      *         o diretório não existir
      * @throws UncheckedIOException se a varredura da árvore falhar por I/O
      */
     @Override
-    public List<StorageItem> listTree(String path) {
+    public List<StorageItem> listDirectoryTree(String path) {
         final Path start = root.resolve(path);
 
         if (!Files.isDirectory(start)) {
@@ -116,6 +116,7 @@ public class LocalStorageProviderClient implements StorageProviderClient {
         try (Stream<Path> tree = Files.walk(start)) {
             return tree
                     .filter(entry -> !entry.equals(start))
+                    .filter(Files::isDirectory)
                     .map(this::toStorageItem)
                     .toList();
 
