@@ -1,5 +1,7 @@
 package io.github.leonardopinheirolacerda.akari.domain.anime.service;
 
+import io.github.leonardopinheirolacerda.akari.api.dto.TmdbAnimeStateResponse;
+import io.github.leonardopinheirolacerda.akari.api.dto.TmdbBindingRequest;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.Anime;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.TmdbOverridesFill;
 import io.github.leonardopinheirolacerda.akari.domain.setting.service.SettingService;
@@ -27,7 +29,8 @@ import java.util.function.Predicate;
 /**
  * Preenchimento automático dos overrides TMDB do anime (título, sinopse, backdrop e logo) a
  * partir das traduções e imagens do título vinculado, pelos idiomas configurados em
- * {@code setting} — usado pelo step {@code TMDB_OVERRIDES} da ingestão.
+ * {@code setting} — usado pelo step {@code TMDB_OVERRIDES} da ingestão e pelo bind manual
+ * ({@link #bindTmdbAndFillOverrides}).
  */
 @ApplicationScoped
 public class AnimeTmdbOverridesFillService {
@@ -40,6 +43,34 @@ public class AnimeTmdbOverridesFillService {
 
     @Inject
     SettingService settingService;
+
+    /**
+     * Bind manual: vincula o anime ao TMDB e já preenche os overrides pelas preferências de
+     * idioma, como a ingestão faz nos steps {@code TMDB_BIND} e {@code TMDB_OVERRIDES}.
+     *
+     * <p>O bind grava na sua própria transação antes do preenchimento, que lê o anime já
+     * vinculado. Uma falha no preenchimento não desfaz o bind: o anime fica vinculado com os
+     * overrides vazios (editáveis à mão) e a falha vai pro log — desfazer deixaria o portal com
+     * um erro e o bind pela metade, e tentar de novo esbarraria no binding já existente.
+     *
+     * @param anilistId id do anime na AniList
+     * @param tmdbBindingRequest payload com {@code tmdbId} e {@code mediaType}
+     * @return o estado TMDB depois do bind, com os overrides preenchidos
+     * @throws ResourceNotFoundException se o anime não existir, ou o {@code tmdbId} não existir
+     *                                     no TMDB pro {@code mediaType} informado
+     * @throws BusinessRuleException se o anime já tiver binding TMDB
+     */
+    public TmdbAnimeStateResponse bindTmdbAndFillOverrides(Integer anilistId, TmdbBindingRequest tmdbBindingRequest) {
+        animeTmdbService.bindTmdb(anilistId, tmdbBindingRequest);
+
+        try {
+            fillOverrides(anilistId);
+        } catch (RuntimeException e) {
+            Log.warnf(e, "Anime %d vinculado ao TMDB, mas os overrides não foram preenchidos", anilistId);
+        }
+
+        return animeTmdbService.getTmdbState(anilistId);
+    }
 
     /**
      * Preenche título, sinopse, backdrop e logo do anime a partir das traduções e imagens do

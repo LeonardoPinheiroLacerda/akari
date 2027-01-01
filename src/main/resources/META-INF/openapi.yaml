@@ -1525,6 +1525,11 @@ paths:
       tags: [AnimeTmdb]
       operationId: bindTmdb
       summary: Cria binding TMDB (série ou filme)
+      description: |
+        Vincula o anime à série/filme do TMDB e já preenche os overrides de título, sinopse,
+        backdrop e logo pelas preferências de idioma (`tmdb.override.*` e
+        `tmdb.image.logo-language`), com as mesmas regras da ingestão. Uma falha no
+        preenchimento não desfaz o binding: o anime fica vinculado com os overrides vazios.
       requestBody:
         $ref: '#/components/requestBodies/TmdbBindingRequestBody'
       responses:

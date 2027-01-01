@@ -61,11 +61,11 @@ Organização em franquias (`AnimeFranchiseService`, portal):
 - Achar o prequel direto de um anime, usado pelo `AbsoluteEpisodeOffsetService` pra calcular o deslocamento de numeração absoluta no pairing de episódios (`findDirectPrequelId`).
 
 Eixo TMDB:
-- Vincular o anime a uma série/filme do TMDB, validando a existência do id (`bindTmdb`). O bind não preenche os overrides de imagem.
+- Vincular o anime a uma série/filme do TMDB, validando a existência do id (`bindTmdb`). O `bindTmdb` sozinho não preenche os overrides; o bind manual pelo endpoint (`AnimeTmdbOverridesFillService.bindTmdbAndFillOverrides`) vincula e já preenche os overrides pelas preferências de idioma.
 - Remover o binding TMDB, limpando junto os overrides e os pairings TMDB de todos os arquivos da pasta (`clearTmdbBinding`, via `TmdbFilePairing.deleteByFolderId`) — os pairings apontam pra temporadas/episódios do título desvinculado. Os pairings precisam ser refeitos depois de um novo bind.
 - Ler o estado TMDB atual (binding + overrides) (`getTmdbState`). O estado devolvido por `getTmdbState`, `bindTmdb` e `updateTmdbOverrides` traz sempre `details`, a ficha resumida da série/filme vinculado como está no TMDB (título, título original, data, temporadas/episódios, pôster e backdrop principais, sem overrides), pra conferir se o binding aponta pro título certo. A ficha é lida cache-first, sem `language` (textos no idioma padrão do TMDB, `en-US`); se o TMDB falhar, a operação falha com o erro do TMDB (`502`/`503`) — no `updateTmdbOverrides`, desfazendo a gravação dos overrides.
 - Substituir o bloco de overrides inteiro (`updateTmdbOverrides`).
-- Preencher título, sinopse, backdrop e logo a partir das traduções e imagens do TMDB (`AnimeTmdbOverridesFillService.fillOverrides`), chamado pelo step `TMDB_OVERRIDES` da ingestão — regras em "Fluxos importantes".
+- Preencher título, sinopse, backdrop e logo a partir das traduções e imagens do TMDB (`AnimeTmdbOverridesFillService.fillOverrides`), chamado pelo step `TMDB_OVERRIDES` da ingestão e pelo bind manual — regras em "Fluxos importantes".
 - Montar o schema de opções concretas por campo overridable: traduções de título/sinopse e galeria de imagens do TMDB (`getTmdbOverridesSchema`).
 
 Proposta de binding TMDB:
@@ -172,6 +172,8 @@ Programático, pra outros domínios (sem HTTP):
 **Resolução de overrides (`AnimeOverrideService`):** usada pelo próprio `toResponse`/`toBindingSummary` dele (chamados por `AnimeService`, `AnimeRelationsService` e `AnimeFranchiseService`) e pelos nós do grafo em `AnimeRelationsService` pra decidir, campo a campo, entre o override manual (TMDB) e o dado cru (AniList); banner e logo só existem via override (a AniList não tem esses campos).
 
 **Bind TMDB (`AnimeTmdbService.bindTmdb`):** valida que o anime existe e ainda não tem binding → confirma o `tmdbId` no TMDB pro `mediaType` informado → grava `tmdbId`, `tmdbMediaType` e `tmdbBoundAt`. Não mexe nos overrides de imagem.
+
+**Bind manual (`AnimeTmdbOverridesFillService.bindTmdbAndFillOverrides`, `POST .../tmdb/binding`):** `bindTmdb` (grava na própria transação) → `fillOverrides` → devolve o estado TMDB (`getTmdbState`). Falha no preenchimento não desfaz o bind: o anime fica vinculado com os overrides vazios e a falha vai pro log (`WARN`). A ingestão não passa por aqui — faz o bind e o preenchimento em steps separados (`TMDB_BIND` e `TMDB_OVERRIDES`).
 
 **Preenchimento dos overrides (`AnimeTmdbOverridesFillService.fillOverrides`):** lê traduções e imagens do título vinculado (cache-first) e grava, devolvendo num `TmdbOverridesFill` o que gravou e os campos sem opção:
 

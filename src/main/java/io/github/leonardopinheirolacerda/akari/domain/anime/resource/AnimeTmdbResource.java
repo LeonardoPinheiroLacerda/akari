@@ -5,6 +5,7 @@ import io.github.leonardopinheirolacerda.akari.api.dto.TmdbAnimeStateResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.TmdbBindingRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.TmdbOverrides;
 import io.github.leonardopinheirolacerda.akari.api.dto.TmdbOverridesSchema;
+import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeTmdbOverridesFillService;
 import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeTmdbService;
 import io.github.leonardopinheirolacerda.akari.exceptions.BusinessRuleException;
 import io.github.leonardopinheirolacerda.akari.exceptions.ResourceNotFoundException;
@@ -15,16 +16,21 @@ import jakarta.inject.Inject;
  * título, sinopse e imagens, em {@code /v1/metadata/animes/{anilistId}/tmdb} e correlatos.
  *
  * <p>Só traduz HTTP ↔ service, sem lógica própria: toda regra de negócio e mapeamento ficam no
- * {@link AnimeTmdbService}.
+ * {@link AnimeTmdbService}, e o bind com o preenchimento dos overrides no
+ * {@link AnimeTmdbOverridesFillService}.
  */
 public class AnimeTmdbResource implements AnimeTmdbApi {
 
     @Inject
     AnimeTmdbService animeTmdbService;
 
+    @Inject
+    AnimeTmdbOverridesFillService animeTmdbOverridesFillService;
+
     /**
      * {@code POST /v1/metadata/animes/{anilistId}/tmdb/binding} — vincula o anime a uma
-     * série/filme do TMDB, sem mexer nos overrides de imagem.
+     * série/filme do TMDB e já preenche os overrides de título, sinopse, backdrop e logo pelas
+     * preferências de idioma. Uma falha no preenchimento não desfaz o bind.
      *
      * @param anilistId id do anime na AniList
      * @param tmdbBindingRequest payload com {@code tmdbId} e {@code mediaType}
@@ -35,7 +41,7 @@ public class AnimeTmdbResource implements AnimeTmdbApi {
      */
     @Override
     public TmdbAnimeStateResponse bindTmdb(Integer anilistId, TmdbBindingRequest tmdbBindingRequest) {
-        return animeTmdbService.bindTmdb(anilistId, tmdbBindingRequest);
+        return animeTmdbOverridesFillService.bindTmdbAndFillOverrides(anilistId, tmdbBindingRequest);
     }
 
     /**
