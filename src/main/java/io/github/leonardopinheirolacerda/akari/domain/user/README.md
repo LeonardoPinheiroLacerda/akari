@@ -28,6 +28,14 @@ contrato, API `/v1/users`.
 - `DELETE /v1/users/{userId}/watchlist/{anilistId}` — remove um anime da lista. Idempotente:
   remover um título que não está na lista (ou um `anilistId` que nem existe) responde `204`;
   `404` só se o usuário não existir.
+- `GET /v1/users/{userId}/history` — últimos assistidos paginados, pra fila "Continuar
+  assistindo" da TV: um item por anime, com o arquivo que o usuário viu por último nele, do anime
+  visto mais recentemente pro mais antigo (desempate por `id`). Entram também os arquivos já
+  assistidos: o cliente decide entre continuar e ir pro próximo episódio pelo `watchProgress`.
+  Cada item traz o card do anime (`AnimeBindingSummary`), o arquivo (`VideoFileResponse`, com
+  `tmdbPairing` e `watchProgress`) e o `thumbnail` 16:9 — o still grande do TMDB quando o arquivo
+  está pareado, senão o banner do anime (mesma regra do card de download do `torrent`). Arquivo de
+  pasta sem anime vinculado fica de fora; `404` se o usuário não existir.
 - Fora da tag `User`, `GET /v1/metadata/animes/{anilistId}/franchise?userId=` traz
   `inWatchlist`: se o anime da rota (não necessariamente a raiz) está na lista do usuário
   (ver `domain/anime/README.md`).
@@ -53,9 +61,13 @@ contrato, API `/v1/users`.
 ## Dependências internas e externas
 
 - `anime` — `AnimeService.findOrThrow` (valida o anime adicionado à lista) e
-  `AnimeOverrideService.toBindingSummary` (card dos itens da lista); `WatchlistItem.anime`
-  referencia `Anime`.
-- `videofile` — `WatchHistory.videoFile` referencia `VideoFile`.
+  `AnimeOverrideService.toBindingSummary` (card dos itens da lista); nos últimos assistidos,
+  `AnimeService.findByFolders` (animes da página), `AnimeOverrideService.resolveBanner` (imagem
+  de reserva) e `AnimeTmdbFilePairingService.getTmdbFilePairingsByFile` (pairings da página);
+  `WatchlistItem.anime` referencia `Anime`.
+- `videofile` — `WatchHistory.videoFile` referencia `VideoFile`; o `UserMapper.toEpisode`
+  converte esse model no `VideoFileResponse` de cada item dos últimos assistidos.
+- `utils.TmdbImageUtils` — URL do still do episódio no `thumbnail` dos últimos assistidos.
 - `exceptions.ResourceNotFoundException` — usuário ou anime inexistente.
 
 ## Módulos relacionados
@@ -84,6 +96,15 @@ contrato, API `/v1/users`.
   `UNIQUE (user_id, anilist_id)`), sem carregar a lista.
 - `findWatchProgressByFiles`: valida o usuário → uma consulta (`videoFile.id in ...`) com os ids
   da página de episódios → mapa `fileId → WatchProgress`; arquivo nunca aberto fica fora do mapa.
+- `listUserWatchHistory`: valida o usuário → `WatchHistory.findLatestPerAnimePageByUser`, uma
+  consulta paginada no banco que já traz o arquivo: a linha do usuário sem outra dele na mesma
+  pasta com `lastWatchedAt` maior (no empate, `id` maior), só de pasta com anime vinculado — "um
+  por anime" vira "um por pasta" porque `Anime.folder` é único → os pairings TMDB e os animes
+  das pastas da página, uma consulta cada → cada item: card do anime, arquivo com `tmdbPairing` e
+  `watchProgress`, e o `thumbnail`. O item, o arquivo e a página saem do `UserMapper`
+  (`toWatchHistoryItem`, `toEpisode`, `toWatchHistoryItemPage`); só a escolha do `thumbnail`
+  fica no service. Sem migration: a `UNIQUE (user_id, file_id)` já indexa por
+  usuário, e o histórico de um perfil é pequeno.
 
 ## Arquivos críticos
 

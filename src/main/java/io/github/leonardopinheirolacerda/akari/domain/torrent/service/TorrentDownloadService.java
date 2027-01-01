@@ -262,7 +262,7 @@ public class TorrentDownloadService {
         final Map<Integer, Integer> fileIdByRelease = episodeFileIdsOf(pageResult.data());
         final List<Integer> fileIds = List.copyOf(new HashSet<>(fileIdByRelease.values()));
 
-        final Map<Integer, TmdbFilePairingResponse> pairingByFile = pairingsByFile(fileIds);
+        final Map<Integer, TmdbFilePairingResponse> pairingByFile = animeTmdbFilePairingService.getTmdbFilePairingsByFile(fileIds);
         final Map<Integer, WatchProgress> progressByFile = userId == null
                 ? new HashMap<>()
                 : userService.findWatchProgressByFiles(userId, fileIds);
@@ -277,12 +277,7 @@ public class TorrentDownloadService {
                 })
                 .toList();
 
-        return new TorrentDownloadPage()
-                .data(downloads)
-                .page(pageResult.page())
-                .size(pageResult.size())
-                .totalElements(pageResult.totalElements())
-                .totalPages(pageResult.totalPages());
+        return torrentMapper.toDownloadPage(pageResult, downloads);
     }
 
     /**
@@ -359,7 +354,11 @@ public class TorrentDownloadService {
         if (fileId == null) {
             return toDownloadResponse(release, null, null);
         }
-        return toDownloadResponse(release, pairingsByFile(List.of(fileId)).get(fileId), null);
+        final TmdbFilePairingResponse pairing = animeTmdbFilePairingService
+                .getTmdbFilePairingsByFile(List.of(fileId))
+                .get(fileId);
+
+        return toDownloadResponse(release, pairing, null);
     }
 
     // Sem o episódio pareado (baixando, pacote, arquivo sem pareamento), o card usa o banner do anime.
@@ -407,18 +406,6 @@ public class TorrentDownloadService {
         }
 
         return fileIdByRelease;
-    }
-
-    // Pareamento TMDB de cada arquivo, numa consulta só.
-    private Map<Integer, TmdbFilePairingResponse> pairingsByFile(List<Integer> fileIds) {
-        if (fileIds.isEmpty()) {
-            return new HashMap<>();
-        }
-
-        return animeTmdbFilePairingService
-                .getTmdbFilePairings(fileIds)
-                .stream()
-                .collect(Collectors.toMap(TmdbFilePairingResponse::getFileId, Function.identity()));
     }
 
     private Optional<VideoFile> episodeFileOf(TorrentRelease release, List<VideoFile> folderFiles) {

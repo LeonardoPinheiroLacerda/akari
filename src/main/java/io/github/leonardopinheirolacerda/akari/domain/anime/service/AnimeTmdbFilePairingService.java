@@ -16,6 +16,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Pairing TMDB (temporada/episódio/thumbnail) dos arquivos de vídeo, e a estrutura de
@@ -130,18 +133,24 @@ public class AnimeTmdbFilePairingService {
     }
 
     /**
-     * Resume os pairings de vários arquivos numa chamada só. Arquivos sem pairing gravado
-     * simplesmente não aparecem no resultado. Usado por {@link VideoFileService#listVideoFiles}
-     * pra embutir {@code tmdbPairing} na listagem, sem o cliente precisar de uma segunda chamada.
+     * Resume os pairings de vários arquivos numa consulta só, por id do arquivo — pra quem monta
+     * uma página de arquivos embutir o pairing de cada um sem uma consulta por item: as listagens
+     * de arquivos e de episódios ({@link VideoFileService}), os downloads do {@code torrent} e os
+     * últimos assistidos do {@code user}.
      *
      * @param fileIds ids dos arquivos no catalog
-     * @return os pairings existentes
+     * @return o pairing por id do arquivo; arquivo sem pairing gravado fica de fora, e lista vazia
+     *         devolve mapa vazio sem consultar o banco
      */
-    public List<TmdbFilePairingResponse> getTmdbFilePairings(List<Integer> fileIds) {
+    public Map<Integer, TmdbFilePairingResponse> getTmdbFilePairingsByFile(List<Integer> fileIds) {
+        if (fileIds.isEmpty()) {
+            return Map.of();
+        }
+
         return TmdbFilePairing.findByFileIds(fileIds)
                 .stream()
                 .map(animeTmdbFilePairingMapper::toResponse)
-                .toList();
+                .collect(Collectors.toMap(TmdbFilePairingResponse::getFileId, Function.identity()));
     }
 
 }

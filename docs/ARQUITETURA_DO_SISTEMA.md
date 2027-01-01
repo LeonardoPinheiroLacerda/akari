@@ -263,7 +263,7 @@ itens abaixo são backlog real (a corrigir aos poucos), exceto onde indicado "Ac
 5. **`anime`**: recursão não limitada em `syncRelations` dentro de uma única `@Transactional`, com
    uma chamada de rede por vizinho novo — risco de transação longa em franquias grandes;
    `getTmdbFilePairingSchema` faz N chamadas sequenciais ao TMDB (uma por temporada); ausência de
-   paginação em lookups em lote (`getAnimeBindings`/`getTmdbFilePairings`); possível corrida no
+   paginação em lookups em lote (`getAnimeBindings`/`getTmdbFilePairingsByFile`); possível corrida no
    bind (check-then-persist sem lock explícito, mitigada só pela PK do banco).
 6. **`ingestion`**: `EpisodeNumberExtractor` usa regex calibrada empiricamente — risco de regressão
    silenciosa se alterada sem reteste, agora com raio de impacto maior porque `videofile` também

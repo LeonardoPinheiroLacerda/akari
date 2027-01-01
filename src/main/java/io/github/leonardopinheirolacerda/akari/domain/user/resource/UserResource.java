@@ -4,6 +4,7 @@ import io.github.leonardopinheirolacerda.akari.api.UserApi;
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummaryPage;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserResponse;
+import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemPage;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchlistItemRequest;
 import io.github.leonardopinheirolacerda.akari.domain.user.service.UserService;
 import io.github.leonardopinheirolacerda.akari.exceptions.ResourceNotFoundException;
@@ -92,6 +93,21 @@ public class UserResource implements UserApi {
     @Override
     public void removeUserWatchlistItem(Integer userId, Integer anilistId) {
         userService.removeUserWatchlistItem(userId, anilistId);
+    }
+
+    /**
+     * {@code GET /v1/users/{userId}/history} — últimos assistidos do usuário, paginados: um item
+     * por anime, do visto mais recentemente pro mais antigo.
+     *
+     * @param userId id do usuário
+     * @param page página 0-based
+     * @param size tamanho da página
+     * @return a página dos últimos assistidos, com {@code 200 OK}
+     * @throws ResourceNotFoundException (traduzida em 404) se o usuário não existir
+     */
+    @Override
+    public WatchHistoryItemPage listUserWatchHistory(Integer userId, Integer page, Integer size) {
+        return userService.listUserWatchHistory(userId, page, size);
     }
 
 }

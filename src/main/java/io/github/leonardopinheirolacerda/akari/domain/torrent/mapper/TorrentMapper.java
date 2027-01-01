@@ -1,11 +1,14 @@
 package io.github.leonardopinheirolacerda.akari.domain.torrent.mapper;
 
+import io.github.leonardopinheirolacerda.akari.api.dto.TorrentDownloadPage;
 import io.github.leonardopinheirolacerda.akari.api.dto.TorrentDownloadResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.TorrentReleaseResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.TrackedAnimeResponse;
 import io.github.leonardopinheirolacerda.akari.domain.torrent.model.ParsedRelease;
 import io.github.leonardopinheirolacerda.akari.domain.torrent.model.TorrentRelease;
 import io.github.leonardopinheirolacerda.akari.domain.torrent.model.TrackedAnime;
+import io.github.leonardopinheirolacerda.akari.model.PageResult;
+import java.util.List;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 
@@ -37,6 +40,17 @@ public interface TorrentMapper {
     @Mapping(target = "thumbnail", ignore = true)
     @Mapping(target = "episodeTitle", ignore = true)
     TorrentDownloadResponse toDownloadResponse(TorrentRelease torrentRelease);
+
+    /**
+     * Monta o envelope paginado dos downloads: os metadados de paginação saem da página
+     * consultada, e os itens, já montados pelo service, de {@code data}.
+     *
+     * @param pageResult página das releases baixadas consultada no banco
+     * @param data downloads da página, na mesma ordem
+     * @return o envelope paginado
+     */
+    @Mapping(target = "data", source = "data")
+    TorrentDownloadPage toDownloadPage(PageResult<TorrentRelease> pageResult, List<TorrentDownloadResponse> data);
 
     /**
      * Converte um rastreio no DTO de resposta.

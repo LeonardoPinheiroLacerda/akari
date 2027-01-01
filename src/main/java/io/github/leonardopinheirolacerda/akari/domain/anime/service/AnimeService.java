@@ -149,6 +149,22 @@ public class AnimeService {
     }
 
     /**
+     * Busca os models crus dos animes vinculados a várias pastas numa consulta só — usado pelos
+     * últimos assistidos do usuário ({@code UserService.listUserWatchHistory}) pra montar o card
+     * e o banner de cada item da página.
+     *
+     * @param folderIds ids das pastas no catalog
+     * @return os animes vinculados; pastas sem anime vinculado não aparecem
+     */
+    public List<Anime> findByFolders(List<Integer> folderIds) {
+        if (folderIds.isEmpty()) {
+            return List.of();
+        }
+
+        return Anime.findByFolderIds(folderIds);
+    }
+
+    /**
      * Busca o model cru do anime pelo {@code anilistId}, sem lançar se não houver — leitura
      * marcada {@code @Transactional} pra funcionar fora de contexto de request.
      *

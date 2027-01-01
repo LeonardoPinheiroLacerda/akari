@@ -25,7 +25,7 @@ conjunto inteiro de arquivos de uma pasta, usada pra saber quais arquivos já es
   desempate — base da listagem de episódios do anime (`AnimeEpisodeService`). Arquivo sem
   `naturalSortKey` (ingerido antes dessa coluna existir) vai para o fim.
 - Enriquecimento cross-domain em ambas as listagens: cada arquivo da página recebe
-  `tmdbPairing` (via `AnimeTmdbFilePairingService.getTmdbFilePairings`).
+  `tmdbPairing` (via `AnimeTmdbFilePairingService.getTmdbFilePairingsByFile`).
 - `listByFolder`: lista completa sem paginação, usada pela ingestão (`IngestionTaskService`)
   pra pular os arquivos que a pasta já tem, a partir de contextos sem transação ambiente.
 - `countByFolder`: conta os arquivos de uma pasta sem carregá-los (`VideoFile.countByFolderId`),
@@ -74,6 +74,9 @@ conjunto inteiro de arquivos de uma pasta, usada pra saber quais arquivos já es
   `listByFolder` na remoção do item do catálogo.
 - `torrent` (`TorrentDownloadService`) — `listByFolder` pra achar o arquivo do episódio de cada
   download.
+- `user` — `WatchHistory` guarda um `@ManyToOne VideoFile videoFile`; o `UserMapper.toEpisode`
+  converte esse model no `VideoFileResponse` dos últimos assistidos, com a mesma regra de
+  `folderId` do `VideoFileMapper` (`folder.id`).
 - `utils.VideoFileLocationUtils` — resolve a localização em disco (direto se `LOCAL`, via
   `VideoFileCache` se remoto) a partir do `VideoFile` e do seu `StorageProvider`.
 

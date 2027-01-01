@@ -2070,6 +2070,31 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /v1/users/{userId}/history:
+    parameters:
+      - $ref: '#/components/parameters/UserIdPathParam'
+    get:
+      tags: [User]
+      operationId: listUserWatchHistory
+      summary: Últimos assistidos do usuário (paginado)
+      description: |
+        Um item por anime: o arquivo que o usuário viu por último nele, do anime visto mais
+        recentemente pro mais antigo. Entram também os arquivos já assistidos (`watched`): o
+        cliente decide entre continuar o episódio e ir pro próximo pelo `watchProgress`. Arquivo
+        de uma pasta sem anime vinculado fica de fora.
+      parameters:
+        - $ref: '#/components/parameters/PageParam'
+        - $ref: '#/components/parameters/SizeParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/WatchHistoryItemPageOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   # ---------- torrent ----------
   /v1/torrent/search:
     get:
@@ -3208,6 +3233,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/UserResponse'
+    WatchHistoryItemPageOk:
+      description: Página (possivelmente vazia) dos últimos assistidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WatchHistoryItemPage'
     # ---------- torrent ----------
     TorrentSearchResultOk:
       description: Edições encontradas (possivelmente nenhuma)
@@ -4076,14 +4107,17 @@ components:
           allOf: [{ $ref: '#/components/schemas/TmdbFilePairingResponse' }]
           nullable: true
           description: >-
-            Pairing TMDB do arquivo, quando houver. Enriquecido só na listagem
-            (`GET /video-files`); `null` nas leituras que não computam esse campo.
+            Pairing TMDB do arquivo, quando houver. Enriquecido nas listagens
+            (`GET /video-files`, a listagem de episódios do anime e os últimos assistidos do
+            usuário, `GET /v1/users/{userId}/history`); `null` nas leituras que não computam esse
+            campo.
         watchProgress:
           allOf: [{ $ref: '#/components/schemas/WatchProgress' }]
           nullable: true
           description: >-
-            Progresso do usuário no arquivo. Preenchido só na listagem de episódios do anime
-            com `userId`; `null` nas demais leituras e em arquivo que o usuário nunca abriu.
+            Progresso do usuário no arquivo. Preenchido na listagem de episódios do anime com
+            `userId` e nos últimos assistidos do usuário (`GET /v1/users/{userId}/history`);
+            `null` nas demais leituras e em arquivo que o usuário nunca abriu.
 
     VideoFilePage:
       description: Envelope paginado de arquivos
@@ -6594,6 +6628,37 @@ components:
           type: string
           format: date-time
           description: Quando a última posição foi recebida
+
+    WatchHistoryItemResponse:
+      type: object
+      description: Último arquivo que o usuário viu num anime, pra fila "Continuar assistindo"
+      required: [anime, episode, thumbnail]
+      properties:
+        anime:
+          $ref: '#/components/schemas/AnimeBindingSummary'
+        episode:
+          allOf: [{ $ref: '#/components/schemas/VideoFileResponse' }]
+          description: |
+            Arquivo visto por último no anime, com `tmdbPairing` (quando pareado) e
+            `watchProgress` preenchidos — o mesmo item da listagem de episódios do anime.
+        thumbnail:
+          type: string
+          nullable: true
+          description: |
+            Imagem 16:9 para o card: a imagem do episódio no TMDB, em tamanho original, quando o
+            arquivo está pareado; senão, o banner do anime. `null` sem nenhuma das duas.
+
+    WatchHistoryItemPage:
+      description: Envelope paginado dos últimos assistidos
+      allOf:
+        - $ref: '#/components/schemas/Page'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/WatchHistoryItemResponse'
 
     # ---------- torrent ----------
     TorrentProviderType:

@@ -1,13 +1,19 @@
 package io.github.leonardopinheirolacerda.akari.domain.user.service;
 
+import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummary;
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummaryPage;
+import io.github.leonardopinheirolacerda.akari.api.dto.TmdbFilePairingResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserResponse;
+import io.github.leonardopinheirolacerda.akari.api.dto.VideoFileResponse;
+import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemPage;
+import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchProgress;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchlistItemRequest;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.Anime;
 import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeOverrideService;
 import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeService;
+import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeTmdbFilePairingService;
 import io.github.leonardopinheirolacerda.akari.domain.user.mapper.UserMapper;
 import io.github.leonardopinheirolacerda.akari.domain.user.model.User;
 import io.github.leonardopinheirolacerda.akari.domain.user.model.WatchHistory;
@@ -15,6 +21,7 @@ import io.github.leonardopinheirolacerda.akari.domain.user.model.WatchlistItem;
 import io.github.leonardopinheirolacerda.akari.domain.videofile.model.VideoFile;
 import io.github.leonardopinheirolacerda.akari.exceptions.ResourceNotFoundException;
 import io.github.leonardopinheirolacerda.akari.model.PageResult;
+import io.github.leonardopinheirolacerda.akari.utils.TmdbImageUtils;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -23,6 +30,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -43,6 +51,9 @@ public class UserService {
 
     @Inject
     AnimeOverrideService animeOverrideService;
+
+    @Inject
+    AnimeTmdbFilePairingService animeTmdbFilePairingService;
 
     /**
      * Lista os usuários.
@@ -103,16 +114,13 @@ public class UserService {
 
         final PageResult<WatchlistItem> pageResult = WatchlistItem.findPageByUser(userId, page, size);
 
-        return new AnimeBindingSummaryPage()
-                .page(pageResult.page())
-                .size(pageResult.size())
-                .totalElements(pageResult.totalElements())
-                .totalPages(pageResult.totalPages())
-                .data(pageResult
-                        .data()
-                        .stream()
-                        .map(item -> animeOverrideService.toBindingSummary(item.anime))
-                        .toList());
+        final List<AnimeBindingSummary> animes = pageResult
+                .data()
+                .stream()
+                .map(item -> animeOverrideService.toBindingSummary(item.anime))
+                .toList();
+
+        return userMapper.toWatchlistPage(pageResult, animes);
     }
 
     /**
@@ -181,6 +189,69 @@ public class UserService {
     }
 
     /**
+     * Pagina os últimos assistidos do usuário, pra fila "Continuar assistindo": um item por anime,
+     * com o arquivo que o usuário viu por último nele, do anime visto mais recentemente pro mais
+     * antigo. Entram também os arquivos já assistidos — o cliente decide entre continuar e ir pro
+     * próximo episódio pelo {@code watchProgress}.
+     *
+     * <p>Fluxo: valida o usuário → a última linha do histórico de cada anime, paginada no banco
+     * ({@link WatchHistory#findLatestPerAnimePageByUser}) → os pairings TMDB e os animes da página,
+     * cada um numa consulta só → monta cada item com o card do anime, o arquivo (com
+     * {@code tmdbPairing} e {@code watchProgress}) e a imagem do card.
+     *
+     * @param userId id do usuário
+     * @param page página 0-based
+     * @param size tamanho da página
+     * @return a página dos últimos assistidos; vazia se o usuário não viu nada de um anime
+     *         vinculado
+     * @throws ResourceNotFoundException se o usuário não existir
+     */
+    public WatchHistoryItemPage listUserWatchHistory(Integer userId, Integer page, Integer size) {
+        findOrThrow(userId);
+
+        final PageResult<WatchHistory> pageResult = WatchHistory.findLatestPerAnimePageByUser(userId, page, size);
+
+        final List<Integer> fileIds = pageResult
+                .data()
+                .stream()
+                .map(watchHistory -> watchHistory.videoFile.id)
+                .toList();
+
+        final List<Integer> folderIds = pageResult
+                .data()
+                .stream()
+                .map(watchHistory -> watchHistory.videoFile.folder.id)
+                .toList();
+
+        final Map<Integer, TmdbFilePairingResponse> pairingByFile = animeTmdbFilePairingService.getTmdbFilePairingsByFile(fileIds);
+
+        final Map<Integer, Anime> animeByFolder = animeService
+                .findByFolders(folderIds)
+                .stream()
+                .collect(Collectors.toMap(anime -> anime.folder.id, Function.identity()));
+
+        final List<WatchHistoryItemResponse> items = pageResult
+                .data()
+                .stream()
+                .map(watchHistory -> toWatchHistoryItem(
+                        watchHistory,
+                        animeByFolder.get(watchHistory.videoFile.folder.id),
+                        pairingByFile.get(watchHistory.videoFile.id)
+                ))
+                .toList();
+
+        Log.infof(
+                "Listados %d últimos assistidos do usuário %d (página %d, tamanho %d)",
+                items.size(),
+                userId,
+                page,
+                size
+        );
+
+        return userMapper.toWatchHistoryItemPage(pageResult, items);
+    }
+
+    /**
      * Grava a posição atual do usuário num arquivo, criando a linha do histórico no primeiro
      * heartbeat. Marca como assistido quando a posição chega a 90% da duração — e, uma vez
      * assistido, não desmarca.
@@ -246,6 +317,21 @@ public class UserService {
                     return new ResourceNotFoundException(
                             "Não foi possível localizar um usuário com o id informado");
                 });
+    }
+
+    // Sem o episódio pareado, o card usa o banner do anime — mesma regra do card de download.
+    private WatchHistoryItemResponse toWatchHistoryItem(WatchHistory watchHistory,
+                                                        Anime anime,
+                                                        TmdbFilePairingResponse pairing) {
+
+        final String thumbnail = Optional.ofNullable(pairing)
+                .map(TmdbFilePairingResponse::getThumbnailPath)
+                .map(TmdbImageUtils::stillLarge)
+                .orElseGet(() -> animeOverrideService.resolveBanner(anime));
+
+        final VideoFileResponse episode = userMapper.toEpisode(watchHistory.videoFile, pairing, watchHistory);
+
+        return userMapper.toWatchHistoryItem(animeOverrideService.toBindingSummary(anime), episode, thumbnail);
     }
 
     private WatchHistory newWatchHistory(User user, VideoFile videoFile) {

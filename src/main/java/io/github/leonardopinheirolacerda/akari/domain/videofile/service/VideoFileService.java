@@ -22,8 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Arquivos de vídeo do catalog: CRUD administrado pela API e os métodos de suporte usados pela
@@ -261,9 +259,7 @@ public class VideoFileService {
                 .toList();
 
         final Map<Integer, TmdbFilePairingResponse> pairingsByFileId = animeTmdbFilePairingService
-                .getTmdbFilePairings(fileIds)
-                .stream()
-                .collect(Collectors.toMap(TmdbFilePairingResponse::getFileId, Function.identity()));
+                .getTmdbFilePairingsByFile(fileIds);
 
         filePage.getData().forEach(file -> file.tmdbPairing(pairingsByFileId.get(file.getId())));
 
