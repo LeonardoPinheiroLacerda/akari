@@ -427,7 +427,9 @@ public class FfmpegClient {
 
         appendStreamMapping(args, videoMapTarget, params.audioTrackIndex(), subtitlePlan);
         appendVideo(args, spec.video(), resolution, subtitlePlan, params.hwAccel(), keyframeFrames, params.mediaInfo());
-        appendAudio(args, spec.audio(), params.mediaInfo(), params.audioTrackIndex());
+
+        final boolean videoCutsExactly = startOffsetSeconds(params) > 0 && !copiesVideo(spec.video(), subtitlePlan.mode());
+        appendAudio(args, spec.audio(), params.mediaInfo(), params.audioTrackIndex(), videoCutsExactly);
         appendSubtitleGroup(args, subtitlePlan);
         appendMuxer(args, spec.hls(), params.workDir(), subtitlePlan.isSoft());
     }
@@ -691,10 +693,23 @@ public class FfmpegClient {
      * esperado — a estratégia decide {@code COPY} ao avaliar o probe inteiro, sem saber qual
      * faixa de áudio o cliente vai selecionar, então a validação final (contra a faixa de fato
      * escolhida) só pode ser feita aqui.
+     *
+     * <p>Também cede pra encode quando {@code videoCutsExactly}: num seek com o vídeo
+     * recodificado, o {@code -ss} de entrada corta o vídeo exatamente no instante pedido, mas o
+     * áudio copiado mantém o trecho desde o keyframe onde o demuxer caiu (até alguns segundos
+     * antes) — o player alinha o início das duas faixas e o áudio toca adiantado. Recodificado,
+     * o áudio corta no mesmo instante do vídeo. Com o vídeo copiado os dois começam no mesmo
+     * keyframe, e o copy continua valendo.
      */
-    private void appendAudio(List<String> args, AudioTranscode audio, MediaInfoResponse mediaInfo, Integer audioTrackIndex) {
+    private void appendAudio(List<String> args,
+                             AudioTranscode audio,
+                             MediaInfoResponse mediaInfo,
+                             Integer audioTrackIndex,
+                             boolean videoCutsExactly) {
         final boolean copy = audio == null
-                || (audio.mode() == TranscodeMode.COPY && matchesSelectedAudio(audio.codec(), mediaInfo, audioTrackIndex));
+                || (audio.mode() == TranscodeMode.COPY
+                    && !videoCutsExactly
+                    && matchesSelectedAudio(audio.codec(), mediaInfo, audioTrackIndex));
 
         if (copy) {
             args.add("-c:a");
