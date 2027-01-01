@@ -10,7 +10,7 @@ contrato, API `/v1/users`.
 - Cadastrar e listar os perfis. Um perfil tem só nome: não há senha, login nem token, e o
   `userId` vai no path, na query ou no corpo das rotas que precisam dele.
 - Guardar, por usuário e arquivo de vídeo, onde o usuário parou e se já assistiu, a partir do
-  heartbeat das sessões de playback.
+  heartbeat das sessões de playback ou da marcação manual pela TV.
 - Guardar os títulos (animes) que o usuário adicionou à lista dele.
 - Montar os últimos assistidos do usuário, pra fila "Continuar assistindo": um item por anime,
   com o último arquivo visto.
@@ -38,6 +38,15 @@ contrato, API `/v1/users`.
   `tmdbPairing` e `watchProgress`) e o `thumbnail` 16:9 — o still grande do TMDB quando o arquivo
   está pareado, senão o banner do anime (mesma regra do card de download do `torrent`). Arquivo de
   pasta sem anime vinculado fica de fora; `404` se o usuário não existir.
+- `POST /v1/users/{userId}/history` — marca um arquivo como assistido pela TV (`fileId` no
+  corpo): cria a linha se o perfil nunca abriu o arquivo, ou atualiza a que existe, com
+  `watched = true`, posição `0` e `lastWatchedAt` agora — o anime sobe pro começo dos últimos
+  assistidos. A duração fica como está (`null` em linha nova). Idempotente: marcar de novo só
+  renova o `lastWatchedAt` e zera a posição. `404` se o usuário ou o arquivo não existir.
+- `DELETE /v1/users/{userId}/history/{fileId}` — apaga a linha do perfil no arquivo, como se
+  nunca tivesse aberto: some o `watchProgress`, e o anime cai pro arquivo visto antes dele nos
+  últimos assistidos (ou sai, se era o único). Idempotente: arquivo sem linha (ou que nem existe)
+  responde `204`; `404` só se o usuário não existir.
 - Fora da tag `User`, `GET /v1/metadata/animes/{anilistId}/franchise?userId=` traz
   `inWatchlist`: se o anime da rota (não necessariamente a raiz) está na lista do usuário
   (ver `domain/anime/README.md`).
@@ -58,7 +67,11 @@ contrato, API `/v1/users`.
   padrão de Plex/Jellyfin/Emby. Uma vez `true`, continua `true`: rever o episódio do começo não
   desmarca.
 - A duração vem do probe feito no início da sessão (`PlaybackSession.durationSeconds`). Sem
-  duração no probe, o arquivo nunca vira assistido.
+  duração no probe, o arquivo nunca vira assistido pelo heartbeat.
+- Marcação manual (`markFileWatched`, sem sessão): `watched = true`, posição `0` e
+  `lastWatchedAt` agora, sem mexer na duração. Tirar a marcação (`removeWatchHistoryItem`) apaga a
+  linha em vez de voltar `watched` pra `false`: o arquivo fica como nunca aberto. Um heartbeat
+  posterior de uma sessão do arquivo cria a linha de novo, pela regra normal.
 
 ## Dependências internas e externas
 
@@ -68,9 +81,10 @@ contrato, API `/v1/users`.
   de reserva) e `AnimeTmdbFilePairingService.getTmdbFilePairingsByFile` (pairings da página);
   `WatchlistItem.anime` referencia `Anime`.
 - `videofile` — `WatchHistory.videoFile` referencia `VideoFile`; o `UserMapper.toEpisode`
-  converte esse model no `VideoFileResponse` de cada item dos últimos assistidos.
+  converte esse model no `VideoFileResponse` de cada item dos últimos assistidos;
+  `VideoFileService.findOrThrow` valida o arquivo marcado como assistido.
 - `utils.TmdbImageUtils` — URL do still do episódio no `thumbnail` dos últimos assistidos.
-- `exceptions.ResourceNotFoundException` — usuário ou anime inexistente.
+- `exceptions.ResourceNotFoundException` — usuário, anime ou arquivo inexistente.
 
 ## Módulos relacionados
 
@@ -94,6 +108,10 @@ contrato, API `/v1/users`.
   e a posição ≥ 90% dela, `watched = true`.
 - `removeUserWatchlistItem`: valida o usuário → busca o item por `(user, anime)` → apaga se
   existir; sem item, não faz nada.
+- `markFileWatched`: valida o usuário e o arquivo → busca a linha por `(user, file)` ou cria uma
+  nova → `watched = true`, posição `0`, `lastWatchedAt = now`.
+- `removeWatchHistoryItem`: valida o usuário → busca a linha por `(user, file)` → apaga se
+  existir; sem linha, não faz nada.
 - `isInWatchlist`: valida o usuário → busca o item por `(user, anime)` (uma linha, pela
   `UNIQUE (user_id, anilist_id)`), sem carregar a lista.
 - `findWatchProgressByFiles`: valida o usuário → uma consulta (`videoFile.id in ...`) com os ids

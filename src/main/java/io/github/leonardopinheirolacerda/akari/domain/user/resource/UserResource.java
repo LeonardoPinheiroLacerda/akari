@@ -5,6 +5,7 @@ import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummaryPage;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemPage;
+import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchlistItemRequest;
 import io.github.leonardopinheirolacerda.akari.domain.user.service.UserService;
 import io.github.leonardopinheirolacerda.akari.exceptions.ResourceNotFoundException;
@@ -108,6 +109,33 @@ public class UserResource implements UserApi {
     @Override
     public WatchHistoryItemPage listUserWatchHistory(Integer userId, Integer page, Integer size) {
         return userService.listUserWatchHistory(userId, page, size);
+    }
+
+    /**
+     * {@code POST /v1/users/{userId}/history} — marca um arquivo como assistido pelo usuário:
+     * posição em {@code 0} e {@code lastWatchedAt} agora, o que sobe o anime nos últimos
+     * assistidos. Responde {@code 204 No Content}.
+     *
+     * @param userId id do usuário
+     * @param watchHistoryItemRequest arquivo a marcar
+     * @throws ResourceNotFoundException (traduzida em 404) se o usuário ou o arquivo não existir
+     */
+    @Override
+    public void markFileWatched(Integer userId, WatchHistoryItemRequest watchHistoryItemRequest) {
+        userService.markFileWatched(userId, watchHistoryItemRequest);
+    }
+
+    /**
+     * {@code DELETE /v1/users/{userId}/history/{fileId}} — apaga o histórico do usuário no
+     * arquivo, como se ele nunca tivesse aberto. Idempotente; responde {@code 204 No Content}.
+     *
+     * @param userId id do usuário
+     * @param fileId id do arquivo
+     * @throws ResourceNotFoundException (traduzida em 404) se o usuário não existir
+     */
+    @Override
+    public void removeWatchHistoryItem(Integer userId, Integer fileId) {
+        userService.removeWatchHistoryItem(userId, fileId);
     }
 
 }

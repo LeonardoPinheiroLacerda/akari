@@ -7,6 +7,7 @@ import io.github.leonardopinheirolacerda.akari.api.dto.UserRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.VideoFileResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemPage;
+import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchProgress;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchlistItemRequest;
@@ -19,6 +20,7 @@ import io.github.leonardopinheirolacerda.akari.domain.user.model.User;
 import io.github.leonardopinheirolacerda.akari.domain.user.model.WatchHistory;
 import io.github.leonardopinheirolacerda.akari.domain.user.model.WatchlistItem;
 import io.github.leonardopinheirolacerda.akari.domain.videofile.model.VideoFile;
+import io.github.leonardopinheirolacerda.akari.domain.videofile.service.VideoFileService;
 import io.github.leonardopinheirolacerda.akari.exceptions.ResourceNotFoundException;
 import io.github.leonardopinheirolacerda.akari.model.PageResult;
 import io.github.leonardopinheirolacerda.akari.utils.TmdbImageUtils;
@@ -54,6 +56,9 @@ public class UserService {
 
     @Inject
     AnimeTmdbFilePairingService animeTmdbFilePairingService;
+
+    @Inject
+    VideoFileService videoFileService;
 
     /**
      * Lista os usuários.
@@ -249,6 +254,60 @@ public class UserService {
         );
 
         return userMapper.toWatchHistoryItemPage(pageResult, items);
+    }
+
+    /**
+     * Marca um arquivo como assistido pelo usuário, sem sessão de playback — a marcação manual da
+     * TV. Cria a linha do histórico se o usuário nunca abriu o arquivo, ou atualiza a que existe:
+     * {@code watched} vira {@code true}, a posição volta a {@code 0} (abrir de novo começa do
+     * início) e o {@code lastWatchedAt} vira agora, o que sobe o anime pro começo dos últimos
+     * assistidos. A duração fica como está ({@code null} em linha nova: não há probe fora de uma
+     * sessão). Idempotente: marcar de novo só renova o {@code lastWatchedAt} e zera a posição.
+     *
+     * @param userId id do usuário
+     * @param watchHistoryItemRequest arquivo a marcar
+     * @throws ResourceNotFoundException se o usuário ou o arquivo não existir
+     */
+    @Transactional
+    public void markFileWatched(Integer userId, WatchHistoryItemRequest watchHistoryItemRequest) {
+        final User user = findOrThrow(userId);
+        final VideoFile videoFile = videoFileService.findOrThrow(watchHistoryItemRequest.getFileId());
+
+        final WatchHistory watchHistory = WatchHistory.findByUserAndFile(user.id, videoFile.id)
+                .orElseGet(() -> newWatchHistory(user, videoFile));
+
+        watchHistory.watched = true;
+        watchHistory.positionSeconds = 0.0;
+        watchHistory.lastWatchedAt = OffsetDateTime.now();
+
+        watchHistory.persist();
+
+        Log.infof("Arquivo %d marcado como assistido pelo usuário %d", videoFile.id, userId);
+    }
+
+    /**
+     * Apaga o histórico do usuário num arquivo, como se ele nunca tivesse aberto: some o
+     * {@code watchProgress}, e o anime cai pro arquivo visto antes dele nos últimos assistidos.
+     * Um heartbeat posterior de uma sessão do arquivo cria a linha de novo. Idempotente: se não há
+     * linha (ou o arquivo nem existe), não faz nada.
+     *
+     * @param userId id do usuário
+     * @param fileId id do arquivo
+     * @throws ResourceNotFoundException se o usuário não existir
+     */
+    @Transactional
+    public void removeWatchHistoryItem(Integer userId, Integer fileId) {
+        findOrThrow(userId);
+
+        final Optional<WatchHistory> watchHistory = WatchHistory.findByUserAndFile(userId, fileId);
+
+        if (watchHistory.isEmpty()) {
+            return;
+        }
+
+        watchHistory.get().delete();
+
+        Log.infof("Histórico do arquivo %d apagado do usuário %d", fileId, userId);
     }
 
     /**

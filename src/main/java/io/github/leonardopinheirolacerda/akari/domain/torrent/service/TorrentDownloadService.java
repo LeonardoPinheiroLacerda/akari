@@ -273,7 +273,7 @@ public class TorrentDownloadService {
                 .map(release -> {
                     final Integer fileId = fileIdByRelease.get(release.id);
 
-                    return toDownloadResponse(release, pairingByFile.get(fileId), progressByFile.get(fileId));
+                    return toDownloadResponse(release, fileId, pairingByFile.get(fileId), progressByFile.get(fileId));
                 })
                 .toList();
 
@@ -352,17 +352,18 @@ public class TorrentDownloadService {
         final Integer fileId = episodeFileIdsOf(List.of(release)).get(release.id);
 
         if (fileId == null) {
-            return toDownloadResponse(release, null, null);
+            return toDownloadResponse(release, null, null, null);
         }
         final TmdbFilePairingResponse pairing = animeTmdbFilePairingService
                 .getTmdbFilePairingsByFile(List.of(fileId))
                 .get(fileId);
 
-        return toDownloadResponse(release, pairing, null);
+        return toDownloadResponse(release, fileId, pairing, null);
     }
 
     // Sem o episódio pareado (baixando, pacote, arquivo sem pareamento), o card usa o banner do anime.
     private TorrentDownloadResponse toDownloadResponse(TorrentRelease release,
+                                                       Integer fileId,
                                                        TmdbFilePairingResponse pairing,
                                                        WatchProgress watchProgress) {
 
@@ -381,6 +382,7 @@ public class TorrentDownloadService {
         return torrentMapper
                 .toDownloadResponse(release)
                 .anime(animeOverrideService.toBindingSummary(release.anime))
+                .fileId(fileId)
                 .thumbnail(thumbnail)
                 .episodeTitle(episodeTitle)
                 .watchProgress(watchProgress);

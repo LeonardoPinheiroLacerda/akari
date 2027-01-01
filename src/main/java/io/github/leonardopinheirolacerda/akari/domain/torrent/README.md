@@ -22,8 +22,10 @@ episódios novos sozinho. Tags `TorrentSearch`, `TorrentDownload` e `TorrentTrac
   indica que o provedor cortou alguma busca no limite dele.
 - `POST /v1/torrent/downloads` — envia uma release ao qBittorrent para a pasta do anime.
   Idempotente pelo info-hash, que sai do próprio magnet.
-- `GET /v1/torrent/downloads` — página dos downloads, do mais recente para o mais antigo, com a
-  miniatura e o título do episódio e, com `userId`, o progresso do perfil nele.
+- `GET /v1/torrent/downloads` — página dos downloads, do mais recente para o mais antigo, com o
+  arquivo do episódio na pasta do anime (`fileId`, pra TV marcar como assistido), a miniatura e
+  o título do episódio e, com `userId`, o progresso do perfil nele. `fileId` fica `null` enquanto
+  o episódio não está na pasta (baixando, pacote).
 - `GET|POST /v1/torrent/tracked`, `DELETE /v1/torrent/tracked/{trackedId}` — rastreios.
 - `PUT /v1/torrent/tracked/{trackedId}/queries` — troca as queries de um rastreio.
 - `GET /v1/torrent/tracked/{trackedId}/releases` — refaz a busca e devolve só a edição rastreada.

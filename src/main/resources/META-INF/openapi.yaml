@@ -2095,6 +2095,50 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
+    post:
+      tags: [User]
+      operationId: markFileWatched
+      summary: Marca um arquivo como assistido pelo usuário
+      description: |
+        Cria a linha do histórico se o usuário nunca abriu o arquivo, ou atualiza a que existe:
+        `watched` vira `true`, a posição volta a `0` (abrir de novo começa do início) e o
+        `lastWatchedAt` vira agora — o anime sobe pro começo dos últimos assistidos. A duração
+        fica como está (`null` em linha nova). Idempotente: marcar um arquivo já assistido só
+        renova o `lastWatchedAt` e zera a posição. Responde `404` se o usuário ou o arquivo não
+        existir.
+      requestBody:
+        $ref: '#/components/requestBodies/WatchHistoryItemRequestBody'
+      responses:
+        '204':
+          description: Arquivo marcado como assistido
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /v1/users/{userId}/history/{fileId}:
+    parameters:
+      - $ref: '#/components/parameters/UserIdPathParam'
+      - $ref: '#/components/parameters/FileIdPathParam'
+    delete:
+      tags: [User]
+      operationId: removeWatchHistoryItem
+      summary: Apaga o histórico do usuário num arquivo
+      description: |
+        Como se o usuário nunca tivesse aberto o arquivo: some o `watchProgress`, e o anime cai
+        pro arquivo visto antes dele nos últimos assistidos (ou sai da lista, se era o único). Um
+        heartbeat posterior de uma sessão do arquivo cria a linha de novo. Idempotente: arquivo sem
+        histórico (ou que nem existe) responde `204` sem fazer nada. Responde `404` só se o
+        usuário não existir.
+      responses:
+        '204':
+          description: Arquivo fora do histórico
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   # ---------- torrent ----------
   /v1/torrent/search:
@@ -2760,6 +2804,13 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/WatchlistItemRequest'
+    WatchHistoryItemRequestBody:
+      description: Arquivo a marcar como assistido
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WatchHistoryItemRequest'
     PlaybackHeartbeatRequestBody:
       description: Posição atual do player
       required: false
@@ -6591,6 +6642,14 @@ components:
         anilistId:
           $ref: '#/components/schemas/AnilistId'
 
+    WatchHistoryItemRequest:
+      type: object
+      description: Payload de `POST /v1/users/{userId}/history`
+      required: [fileId]
+      properties:
+        fileId:
+          $ref: '#/components/schemas/FileId'
+
     PlaybackHeartbeatRequest:
       type: object
       description: Posição atual do player, enviada no heartbeat
@@ -6883,6 +6942,13 @@ components:
           type: string
           nullable: true
           description: Título do episódio no TMDB, quando o arquivo dele já está na pasta do anime e pareado
+        fileId:
+          allOf: [{ $ref: '#/components/schemas/FileId' }]
+          nullable: true
+          description: |
+            Arquivo do episódio na pasta do anime — o mesmo de `thumbnail`, `episodeTitle` e
+            `watchProgress`, pra marcar o episódio como assistido. `null` enquanto o episódio não
+            está na pasta (baixando, pacote).
         watchProgress:
           allOf: [{ $ref: '#/components/schemas/WatchProgress' }]
           nullable: true
