@@ -45,8 +45,9 @@ public class AnimeRemovalService {
     /**
      * Desvincula o anime da pasta ({@code AnimeService.deleteAnime}) e tira do qBittorrent os
      * downloads dele em andamento: os registros das releases saem na cascata do anime, e o torrent
-     * ficaria baixando sem ninguém para movê-lo. Os episódios voltam a poder ser baixados; o
-     * rastreio continua.
+     * ficaria baixando sem ninguém para movê-lo. O binding TMDB, os overrides e os pairings TMDB
+     * dos arquivos da pasta saem junto. Os episódios voltam a poder ser baixados; o rastreio
+     * continua.
      *
      * @param anilistId id do anime na AniList
      * @throws ResourceNotFoundException se não há metadata salva pro id informado

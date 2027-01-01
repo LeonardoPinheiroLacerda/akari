@@ -1113,9 +1113,10 @@ paths:
       operationId: deleteAnime
       summary: Remove a metadata; a pasta volta a ficar livre
       description: |
-        Também tira do qBittorrent os downloads do anime em andamento: os registros das releases
-        saem com o anime, e os episódios voltam a poder ser baixados. O rastreio de torrent
-        continua.
+        O binding TMDB, os overrides e os pairings TMDB dos episódios da pasta saem junto: um
+        novo binding da pasta começa sem nada disso. Também tira do qBittorrent os downloads do
+        anime em andamento: os registros das releases saem com o anime, e os episódios voltam a
+        poder ser baixados. O rastreio de torrent continua.
       responses:
         '204':
           $ref: '#/components/responses/AnimeDeleted'

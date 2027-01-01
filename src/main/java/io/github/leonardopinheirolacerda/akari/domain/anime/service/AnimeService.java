@@ -217,8 +217,10 @@ public class AnimeService {
     }
 
     /**
-     * Remove a metadata do anime; a pasta volta a ficar livre pra um novo binding. Os animes
-     * {@code MANUAL_MEMBER} na franquia dele voltam pra {@code AUTO}.
+     * Remove a metadata do anime; a pasta volta a ficar livre pra um novo binding. O binding TMDB
+     * e os overrides saem com a linha do anime, e os pairings TMDB dos arquivos da pasta são
+     * apagados junto — um novo binding da pasta começa como se nada disso tivesse sido
+     * cadastrado. Os animes {@code MANUAL_MEMBER} na franquia dele voltam pra {@code AUTO}.
      *
      * @param anilistId id do anime na AniList
      * @throws ResourceNotFoundException se não há metadata salva pro id informado
@@ -230,9 +232,10 @@ public class AnimeService {
         final Anime anime = findOrThrow(anilistId);
 
         Anime.resetManualMembers(anime);
+        final long deletedPairings = TmdbFilePairing.deleteByFolderId(anime.folder.id);
         anime.delete();
 
-        Log.infof("Metadata do anime %d removida com sucesso", anilistId);
+        Log.infof("Metadata do anime %d removida com sucesso (%d pairings apagados)", anilistId, deletedPairings);
     }
 
     /**
