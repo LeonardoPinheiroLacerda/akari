@@ -12,6 +12,8 @@ contrato, API `/v1/users`.
 - Guardar, por usuário e arquivo de vídeo, onde o usuário parou e se já assistiu, a partir do
   heartbeat das sessões de playback.
 - Guardar os títulos (animes) que o usuário adicionou à lista dele.
+- Montar os últimos assistidos do usuário, pra fila "Continuar assistindo": um item por anime,
+  com o último arquivo visto.
 
 ## Funcionalidades existentes
 
@@ -108,7 +110,10 @@ contrato, API `/v1/users`.
 
 ## Arquivos críticos
 
-- `service/UserService.java` — cadastro, histórico, lista e a regra de assistido.
+- `service/UserService.java` — cadastro, histórico, lista, últimos assistidos e a regra de
+  assistido.
+- `mapper/UserMapper.java` — DTOs do perfil e do progresso, e os itens e páginas da lista e dos
+  últimos assistidos.
 - `model/WatchHistory.java` — progresso por usuário e arquivo (`user_watch_history`).
 - `model/WatchlistItem.java` — título na lista (`user_watchlist_item`).
 - `model/User.java` — perfil (`app_user`; `user` é palavra reservada no Postgres).

@@ -177,8 +177,10 @@ topologia acíclica do restante.
 
 **Ciclo deliberado `anime` ↔ `user`:** `user` depende de `anime` pra lista de títulos
 (`AnimeService.findOrThrow` valida o anime, `AnimeOverrideService.toBindingSummary` monta o card;
-`WatchlistItem` referencia `Anime`), e `anime` depende de `user` só pra embutir o estado do
-usuário nas telas, sem o cliente combinar chamadas: o progresso de cada episódio na listagem de
+`WatchlistItem` referencia `Anime`) e pros últimos assistidos (`AnimeService.findByFolders`,
+`AnimeOverrideService.toBindingSummary`/`resolveBanner` e
+`AnimeTmdbFilePairingService.getTmdbFilePairingsByFile`), e `anime` depende de `user` só pra
+embutir o estado do usuário nas telas, sem o cliente combinar chamadas: o progresso de cada episódio na listagem de
 episódios (`AnimeEpisodeService` → `UserService.findWatchProgressByFiles`) e se o anime está na
 lista na franquia (`AnimeRelationsService` → `UserService.isInWatchlist`). Diferente dos ciclos com `ingestion`, é
 service a service — funciona porque os dois são beans `@ApplicationScoped` (o CDI injeta proxies),

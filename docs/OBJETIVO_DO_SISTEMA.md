@@ -63,12 +63,16 @@ anibridge, franquias/relações entre animes).
    ingeridos; o catálogo em si é agnóstico a metadata de anime.
 4. **Busca e binding de metadata** (`AnilistSearch`, `TmdbSearch`, `Anime`, `AnimeTmdb`) → admin
    busca um anime na AniList e/ou um título no TMDB, e faz o *binding* entre uma pasta do catálogo
-   e uma ficha de anime (e, opcionalmente, entre o anime e uma ficha TMDB). Pode também curar
-   manualmente campos que a fonte externa não cobre bem (overrides de título/sinopse/imagens) e
-   organizar os animes em franquias (`AnimeFranchise`).
+   e uma ficha de anime (e, opcionalmente, entre o anime e uma ficha TMDB). O bind manual do TMDB
+   já preenche os overrides pelas preferências de idioma. Pode também curar manualmente campos que
+   a fonte externa não cobre bem (overrides de título/sinopse/imagens) e organizar os animes em
+   franquias (`AnimeFranchise`). Desvincular limpa o que vem depois na cadeia AniList → TMDB →
+   overrides → pairings: tirar a AniList leva o TMDB, os overrides e os pairings; tirar o TMDB leva
+   os overrides e os pairings.
 5. **Pairing de arquivo com episódio** (`AnimeTmdbFilePairing`) → cada `VideoFile` de uma pasta
    vinculada é associado a uma temporada/episódio do TMDB (com apoio do `anibridge` para resolver
-   numeração absoluta↔temporada, quando aplicável), permitindo gerar thumbnail por episódio.
+   numeração absoluta↔temporada, quando aplicável; sem mapeamento no anibridge, pelos episódios
+   exibidos no período do anime na AniList), permitindo gerar thumbnail por episódio.
    Nos animes com episódio recente (na janela `tmdb.episode.refresh-window`), o pairing é refeito a
    cada 6 horas com o TMDB sem cache: pareia o arquivo que chegou antes de o episódio existir no
    TMDB e completa miniatura, nome e sinopse quando o TMDB os publica.
@@ -104,7 +108,9 @@ anibridge, franquias/relações entre animes).
     inicia a sessão de playback com o `userId`; o heartbeat da sessão manda a posição do player,
     que vira o progresso do arquivo no histórico do perfil (onde parou e se já assistiu — a
     partir de 90% da duração). A listagem de episódios com `userId` já vem com esse progresso em
-    cada episódio. Cada perfil também mantém uma lista de títulos (animes).
+    cada episódio. Os últimos assistidos do perfil alimentam a fila "Continuar assistindo" da TV:
+    um item por anime, com o último arquivo visto. Cada perfil também mantém uma lista de títulos
+    (animes).
 12. **Anime por torrent** (`TorrentSearch`, `TorrentDownload`, `TorrentTracking`) → o admin busca
     um anime num provedor (várias queries somadas) e vê as releases agrupadas por edição. Pode
     rastrear uma edição: a cada 15 minutos o backend baixa os episódios novos dela. Cada download
@@ -164,7 +170,7 @@ anibridge, franquias/relações entre animes).
 - Notificações de observabilidade com push em tempo real.
 - Listas por critério para o front, com itens (raízes de franquia) recalculados a cada consulta.
 - Perfis de usuário sem senha, com histórico de visualização (onde parou, assistido) alimentado
-  pelo heartbeat do playback e lista de títulos por perfil.
+  pelo heartbeat do playback, fila "Continuar assistindo" e lista de títulos por perfil.
 - Busca de releases em provedores de torrent, agrupadas por edição; download pelo qBittorrent com
   ingestão automática na biblioteca; rastreio de animes em lançamento.
 
