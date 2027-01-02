@@ -1228,6 +1228,41 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /v1/metadata/animes/{anilistId}/next-episode:
+    parameters:
+      - $ref: '#/components/parameters/AnilistIdPathParam'
+    get:
+      tags: [AnimeEpisodes]
+      operationId: getNextEpisode
+      summary: Episódio a assistir a seguir, pro botão principal da tela de episódios
+      description: |
+        A mesma regra dos últimos assistidos (`GET /v1/users/{userId}/history`), aplicada à
+        linha principal do anime da rota: o anime mais os animes do catálogo ligados a ele por
+        `SEQUEL`/`PREQUEL`, de qualquer formato, na ordem de lançamento (data de início); os
+        arquivos seguem anime por anime, e dentro de cada anime na ordem dos episódios. Só conta
+        o histórico do usuário nos arquivos dessa linha: numa história paralela (`SIDE_STORY`),
+        o que ele viu na série principal não conta, e vice-versa.
+        - Sem `userId`, ou sem histórico do usuário na linha: o primeiro arquivo do anime da
+          rota, com `started` `false` ("Começar a assistir").
+        - Com histórico na linha (`started` `true`, "Continuar…"), a partir do último arquivo
+          visto nela: se ficou pela metade, ele; se foi até o fim, o primeiro arquivo depois
+          dele na linha que ainda não foi visto por completo, mesmo em outro anime (na página da
+          temporada 1, pode ser o primeiro da temporada 2); se não falta nada depois dele,
+          `episode` e `anime` vêm `null` e a TV esconde o botão.
+        Quando o item da franquia em `GET /v1/users/{userId}/history` parte desta linha, o
+        `episode` é o mesmo arquivo. `404` se o anime ou o usuário informado não existir.
+      parameters:
+        - $ref: '#/components/parameters/UserIdQueryParam'
+      responses:
+        '200':
+          $ref: '#/components/responses/NextEpisodeOk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /v1/metadata/folders/{folderId}:
     parameters:
       - $ref: '#/components/parameters/FolderIdPathParam'
@@ -2621,7 +2656,7 @@ components:
       description: |
         Id do usuário. Quando informado, a resposta traz o estado desse usuário: o
         `watchProgress` de cada episódio na listagem de episódios e na de downloads de torrent,
-        ou o `inWatchlist` na franquia.
+        o `inWatchlist` na franquia, ou o próximo episódio a assistir em `next-episode`.
       schema:
         $ref: '#/components/schemas/UserId'
     TorrentProviderParam:
@@ -3008,6 +3043,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/VideoFilePage'
+    NextEpisodeOk:
+      description: Episódio a assistir a seguir (possivelmente nenhum)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/NextEpisodeResponse'
     VideoFileOk:
       description: Arquivo encontrado/atualizado
       content:
@@ -6700,6 +6741,32 @@ components:
           type: string
           format: date-time
           description: Quando a última posição foi recebida
+
+    NextEpisodeResponse:
+      type: object
+      description: |
+        Episódio a assistir a seguir na linha principal de um anime, pro botão principal da tela
+        de episódios ("Começar a assistir" / "Continuar T1 · E8")
+      required: [started]
+      properties:
+        episode:
+          allOf: [{ $ref: '#/components/schemas/VideoFileResponse' }]
+          nullable: true
+          description: |
+            Arquivo a assistir, com `tmdbPairing` (quando pareado) e `watchProgress` (`null` se o
+            usuário nunca o abriu) — o mesmo item da listagem de episódios do anime. `null` quando
+            não falta nada a ver na linha.
+        anime:
+          allOf: [{ $ref: '#/components/schemas/AnimeBindingSummary' }]
+          nullable: true
+          description: |
+            Anime do `episode`, que pode ser outro anime da linha principal; `null` junto com
+            `episode`.
+        started:
+          type: boolean
+          description: |
+            `true` se o usuário já tem histórico na linha principal do anime ("Continuar…");
+            `false` sem histórico ou sem `userId` ("Começar a assistir").
 
     WatchHistoryItemResponse:
       type: object

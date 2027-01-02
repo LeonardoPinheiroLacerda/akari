@@ -94,6 +94,14 @@ contrato, API `/v1/users`.
   mesmo quando o item mostra outro arquivo. `totalElements` conta só as franquias que ficam.
 - Vale seja qual for a origem do assistido (heartbeat ou marcação manual), por isso fica na
   listagem, não na gravação. Arquivo de pasta sem anime vinculado fica de fora.
+- **Mesma regra no botão da tela de episódios** (`findNextEpisode`, usado pelo `anime` no
+  `next-episode`): aplicada à linha principal do anime da tela, com o histórico só dos arquivos
+  dessa linha. Sem `userId` ou sem histórico na linha, é o primeiro arquivo do anime da tela
+  (`started = false`); com histórico (`started = true`), o último visto na linha ou o próximo não
+  visto depois dele, ou nenhum se não falta nada. As duas rotas usam o mesmo código
+  (`findMainLines`, `filesByFolderOf`, `sequenceOf`, `continuationOf` e `MOST_RECENT_FIRST`), então
+  o botão e o card do "Continuar assistindo" concordam: se o último visto da franquia está na
+  linha da tela, é também o último visto da linha.
 
 ## Dependências internas e externas
 
@@ -117,8 +125,9 @@ contrato, API `/v1/users`.
 - **`playback`** usa `UserService.findOrThrow` no início da sessão com `userId` e
   `UserService.recordWatchProgress` no heartbeat com posição; `PlaybackSession.user` referencia
   `User`.
-- **`anime`** usa `UserService.findWatchProgressByFiles` na listagem de episódios com `userId` e
-  `UserService.isInWatchlist` na franquia com `userId`.
+- **`anime`** usa `UserService.findWatchProgressByFiles` na listagem de episódios com `userId`,
+  `UserService.isInWatchlist` na franquia com `userId` e `UserService.findNextEpisode` no
+  `GET /v1/metadata/animes/{anilistId}/next-episode` (botão principal da tela de episódios).
   Com a dependência de `user` em `anime` (lista de títulos e últimos assistidos), forma o ciclo `anime ↔ user`,
   service a service (ver `docs/ARQUITETURA_DO_SISTEMA.md`).
 - **`torrent`** usa `UserService.findWatchProgressByFiles` na listagem de downloads com `userId`.
@@ -129,6 +138,11 @@ contrato, API `/v1/users`.
 
 ## Fluxos importantes
 
+- `findNextEpisode`: valida o usuário, se informado → a linha principal do anime
+  (`AnimeRelationsService.findMainLines`) → os arquivos das pastas dela numa consulta e a
+  sequência → o histórico do usuário só nesses arquivos (`WatchHistory.findByUserAndFiles`) → o
+  último visto (`MOST_RECENT_FIRST`) e a continuação dele (`continuationOf`), ou o primeiro arquivo
+  do anime sem histórico → o pairing só do arquivo escolhido → `UserMapper.toNextEpisode`.
 - `recordWatchProgress`: busca a linha por `(user, file)` ou cria uma nova com
   `watched = false` → grava posição, duração e `lastWatchedAt = now` → se a duração é conhecida
   e a posição ≥ 90% dela, `watched = true`.

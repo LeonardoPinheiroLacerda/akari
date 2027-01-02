@@ -182,7 +182,8 @@ topologia acíclica do restante.
 `AnimeOverrideService.toBindingSummary`/`resolveBanner` e
 `AnimeTmdbFilePairingService.getTmdbFilePairingsByFile`), e `anime` depende de `user` só pra
 embutir o estado do usuário nas telas, sem o cliente combinar chamadas: o progresso de cada episódio na listagem de
-episódios (`AnimeEpisodeService` → `UserService.findWatchProgressByFiles`) e se o anime está na
+episódios (`AnimeEpisodeService` → `UserService.findWatchProgressByFiles`), o episódio do botão
+principal da tela (`AnimeEpisodeService` → `UserService.findNextEpisode`) e se o anime está na
 lista na franquia (`AnimeRelationsService` → `UserService.isInWatchlist`). Diferente dos ciclos com `ingestion`, é
 service a service — funciona porque os dois são beans `@ApplicationScoped` (o CDI injeta proxies),
 e foi o primeiro ciclo do grafo entre services.

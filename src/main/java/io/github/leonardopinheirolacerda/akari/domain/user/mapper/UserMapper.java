@@ -2,6 +2,7 @@ package io.github.leonardopinheirolacerda.akari.domain.user.mapper;
 
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummary;
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummaryPage;
+import io.github.leonardopinheirolacerda.akari.api.dto.NextEpisodeResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.TmdbFilePairingResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserResponse;
@@ -76,6 +77,20 @@ public interface UserMapper {
     @Mapping(target = "episode", source = "episode")
     @Mapping(target = "thumbnail", source = "thumbnail")
     WatchHistoryItemResponse toWatchHistoryItem(AnimeBindingSummary anime, VideoFileResponse episode, String thumbnail);
+
+    /**
+     * Junta as partes do próximo episódio a assistir na linha principal de um anime, já
+     * resolvidas pelo service.
+     *
+     * @param episode arquivo a assistir (ver {@link #toEpisode}); {@code null} se não falta nada
+     * @param anime card do anime do arquivo; {@code null} junto com {@code episode}
+     * @param started se o usuário já tem histórico na linha principal
+     * @return o próximo episódio
+     */
+    @Mapping(target = "episode", source = "episode")
+    @Mapping(target = "anime", source = "anime")
+    @Mapping(target = "started", source = "started")
+    NextEpisodeResponse toNextEpisode(VideoFileResponse episode, AnimeBindingSummary anime, Boolean started);
 
     /**
      * Monta o envelope paginado dos últimos assistidos a partir da página já fatiada em memória

@@ -1,5 +1,6 @@
 package io.github.leonardopinheirolacerda.akari.domain.anime.service;
 
+import io.github.leonardopinheirolacerda.akari.api.dto.NextEpisodeResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.VideoFilePage;
 import io.github.leonardopinheirolacerda.akari.api.dto.VideoFileResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchProgress;
@@ -64,6 +65,24 @@ public class AnimeEpisodeService {
         }
 
         return episodes;
+    }
+
+    /**
+     * Episódio a assistir a seguir na linha principal do anime, pro botão principal da tela de
+     * episódios. Valida o anime e delega a regra pro {@link UserService#findNextEpisode} — a mesma
+     * dos últimos assistidos do usuário, pro botão e o card do "Continuar assistindo" concordarem.
+     *
+     * @param anilistId id do anime na AniList
+     * @param userId id do usuário cujo histórico decide o episódio; {@code null} devolve o
+     *               primeiro episódio do anime
+     * @return o episódio, o anime dele e se o usuário já começou a linha
+     * @throws ResourceNotFoundException se o {@code anilistId} ou o {@code userId} informado não
+     *         existir
+     */
+    public NextEpisodeResponse getNextEpisode(Integer anilistId, Integer userId) {
+        final Anime anime = animeService.findOrThrow(anilistId);
+
+        return userService.findNextEpisode(userId, anime);
     }
 
 }

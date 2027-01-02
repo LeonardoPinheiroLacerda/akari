@@ -2,6 +2,7 @@ package io.github.leonardopinheirolacerda.akari.domain.user.service;
 
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummary;
 import io.github.leonardopinheirolacerda.akari.api.dto.AnimeBindingSummaryPage;
+import io.github.leonardopinheirolacerda.akari.api.dto.NextEpisodeResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.TmdbFilePairingResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.UserResponse;
@@ -291,10 +292,7 @@ public class UserService {
                 .distinct()
                 .collect(Collectors.toMap(anime -> anime.folder.id, Function.identity()));
 
-        final Map<Integer, List<VideoFile>> filesByFolder = videoFileService
-                .listByFoldersOrderedByNaturalSortKey(List.copyOf(lineAnimeByFolder.keySet()))
-                .stream()
-                .collect(Collectors.groupingBy(videoFile -> videoFile.folder.id));
+        final Map<Integer, List<VideoFile>> filesByFolder = filesByFolderOf(List.copyOf(lineAnimeByFolder.values()));
 
         final List<VideoFile> continuations = latestByFranchise
                 .stream()
@@ -346,6 +344,95 @@ public class UserService {
                 (long) continuations.size(),
                 totalPages
         ));
+    }
+
+    /**
+     * Episódio a assistir a seguir na linha principal de um anime, pro botão principal da tela de
+     * episódios — a mesma regra dos últimos assistidos ({@link #listUserWatchHistory}), com o mesmo
+     * código: a linha principal ({@link AnimeRelationsService#findMainLines}), a sequência dos
+     * arquivos dela e o próximo não visto a partir do último visto. Só conta o histórico do
+     * usuário nos arquivos dessa linha.
+     *
+     * <p>Sem {@code userId}, ou sem histórico na linha, é o primeiro arquivo do anime informado,
+     * com {@code started} {@code false}. Com histórico ({@code started} {@code true}), a partir do
+     * último arquivo visto na linha: ele, se ficou pela metade; o primeiro depois dele na
+     * sequência ainda não visto por completo, mesmo em outro anime da linha; ou nenhum, se não
+     * falta nada. Quando o item da franquia nos últimos assistidos parte dessa linha, é o mesmo
+     * arquivo.
+     *
+     * @param userId id do usuário; {@code null} devolve o primeiro arquivo do anime
+     * @param anime anime da tela, já validado
+     * @return o episódio, com {@code tmdbPairing} e {@code watchProgress}, e o anime dele;
+     *         {@code episode} e {@code anime} {@code null} se não falta nada a ver
+     * @throws ResourceNotFoundException se o {@code userId} informado não existir
+     */
+    public NextEpisodeResponse findNextEpisode(Integer userId, Anime anime) {
+        if (userId != null) {
+            findOrThrow(userId);
+        }
+
+        final List<Anime> mainLine = animeRelationsService
+                .findMainLines(List.of(anime.anilistId))
+                .get(anime.anilistId);
+
+        final Map<Integer, List<VideoFile>> filesByFolder = filesByFolderOf(mainLine);
+
+        final List<VideoFile> sequence = sequenceOf(mainLine, filesByFolder);
+
+        final List<Integer> sequenceFileIds = sequence
+                .stream()
+                .map(videoFile -> videoFile.id)
+                .toList();
+
+        final Map<Integer, WatchHistory> historyByFile = userId == null
+                ? Map.of()
+                : WatchHistory.findByUserAndFiles(userId, sequenceFileIds)
+                        .stream()
+                        .collect(Collectors.toMap(watchHistory -> watchHistory.videoFile.id, Function.identity()));
+
+        final Optional<WatchHistory> latest = historyByFile
+                .values()
+                .stream()
+                .min(MOST_RECENT_FIRST);
+
+        final boolean started = latest.isPresent();
+
+        final Optional<VideoFile> nextFile = latest
+                .map(latestWatched -> continuationOf(latestWatched, sequence, historyByFile))
+                .orElseGet(() -> filesByFolder
+                        .getOrDefault(anime.folder.id, List.of())
+                        .stream()
+                        .findFirst());
+
+        Log.infof(
+                "Próximo episódio do anime %d pro usuário %s: arquivo %s (started=%s)",
+                anime.anilistId,
+                userId,
+                nextFile
+                        .map(videoFile -> videoFile.id)
+                        .orElse(null),
+                started
+        );
+
+        if (nextFile.isEmpty()) {
+            return userMapper.toNextEpisode(null, null, started);
+        }
+
+        final VideoFile videoFile = nextFile.get();
+
+        final TmdbFilePairingResponse pairing = animeTmdbFilePairingService
+                .getTmdbFilePairingsByFile(List.of(videoFile.id))
+                .get(videoFile.id);
+
+        final Anime episodeAnime = mainLine
+                .stream()
+                .filter(lineAnime -> lineAnime.folder.id.equals(videoFile.folder.id))
+                .findFirst()
+                .orElseThrow();
+
+        final VideoFileResponse episode = userMapper.toEpisode(videoFile, pairing, historyByFile.get(videoFile.id));
+
+        return userMapper.toNextEpisode(episode, animeOverrideService.toBindingSummary(episodeAnime), started);
     }
 
     /**
@@ -468,6 +555,20 @@ public class UserService {
                     return new ResourceNotFoundException(
                             "Não foi possível localizar um usuário com o id informado");
                 });
+    }
+
+    // Os arquivos das pastas dos animes informados, numa consulta só, separados por pasta e em ordem natural.
+    private Map<Integer, List<VideoFile>> filesByFolderOf(List<Anime> animes) {
+        final List<Integer> folderIds = animes
+                .stream()
+                .map(anime -> anime.folder.id)
+                .distinct()
+                .toList();
+
+        return videoFileService
+                .listByFoldersOrderedByNaturalSortKey(folderIds)
+                .stream()
+                .collect(Collectors.groupingBy(videoFile -> videoFile.folder.id));
     }
 
     // Os arquivos dos animes da linha, anime por anime, cada um na ordem natural dos episódios.
