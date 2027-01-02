@@ -92,7 +92,7 @@ Resolução por continuidade (`EpisodeContinuityResolutionService`, sem endpoint
 - Depois do último episódio de uma temporada, segue no primeiro da próxima temporada com episódios, pelo número. A temporada 0 (especiais) não tem tratamento próprio: âncora nela continua dentro dela e, no fim, segue pra temporada 1; como vem antes de todas, nunca é a próxima de outra temporada. Temporada que não existe mais no TMDB (par gravado desatualizado) conta como vazia; outras falhas do TMDB propagam (`502`/`503`).
 
 File pairing:
-- Ler/criar/substituir/remover o pairing TMDB (temporada, episódio, thumbnail e metadata do episódio) de um arquivo de vídeo (`getTmdbFilePairing`, `updateTmdbFilePairing`, `deleteTmdbFilePairing`).
+- Ler/criar/substituir/remover o pairing TMDB (temporada, episódio, thumbnail e metadata do episódio) de um arquivo de vídeo (`getTmdbFilePairing`, `updateTmdbFilePairing`, `deleteTmdbFilePairing`). A resposta traz, além do `thumbnailPath` cru, as URLs prontas do CDN do TMDB geradas pelo `AnimeTmdbFilePairingMapper` via `TmdbImageUtils`: `thumbnailPreviewUrl` (`w300`, seletor de episódios) e `thumbnailLargeUrl` (`w780`, cards grandes e painéis na largura da tela) — o mesmo pairing embutido na listagem de episódios, nos últimos assistidos e no próximo episódio.
 - Montar o schema de temporadas/episódios da série TMDB vinculada, pro cliente não adivinhar números (`getTmdbFilePairingSchema`).
 - Resumir pairings de vários arquivos numa consulta só, como mapa `fileId → pairing` (`getTmdbFilePairingsByFile`; lista vazia devolve mapa vazio sem consultar), consumido por `videofile` (listagens de arquivos e de episódios), `torrent` (downloads) e `user` (últimos assistidos) pra embutir o pairing de cada arquivo da página.
 

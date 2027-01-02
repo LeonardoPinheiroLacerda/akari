@@ -22,6 +22,7 @@ import org.mapstruct.MappingTarget;
 public interface AnimeTmdbFilePairingMapper {
 
     @Mapping(target = "thumbnailPreviewUrl", expression = "java(TmdbImageUtils.thumbnail(pairing.thumbnailPath))")
+    @Mapping(target = "thumbnailLargeUrl", expression = "java(TmdbImageUtils.stillLarge(pairing.thumbnailPath))")
     TmdbFilePairingResponse toResponse(TmdbFilePairing pairing);
 
     /**

@@ -31,9 +31,9 @@ public final class TmdbImageUtils {
         return build("w780", filePath);
     }
 
-    /** Backdrop em {@code original} — banner/hero, mantém fidelidade em telas grandes. */
+    /** Backdrop ({@code w1920}) — banner/hero. */
     public static String backdrop(String filePath) {
-        return build("original", filePath);
+        return build("w1920", filePath);
     }
 
     /** Logo ({@code w500}) — cobre o uso típico sem sobre-dimensionar. */
@@ -47,12 +47,11 @@ public final class TmdbImageUtils {
     }
 
     /**
-     * Still de episódio em {@code original} — cards grandes (ex.: as Novidades na TV), maiores que
-     * os {@code w300} da thumbnail; o TMDB só tem {@code w92}, {@code w185}, {@code w300} e
-     * {@code original} para stills.
+     * Still de episódio grande ({@code w780}) — cards grandes e painéis na largura da tela (ex.: as
+     * Novidades e os últimos assistidos na TV), onde o {@code w300} da thumbnail borra.
      */
     public static String stillLarge(String filePath) {
-        return build("original", filePath);
+        return build("w780", filePath);
     }
 
     private static String build(String size, String filePath) {

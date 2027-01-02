@@ -6317,6 +6317,13 @@ components:
           type: string
           nullable: true
           description: URL completa do CDN do TMDB, já pronta pra exibir (derivada de `thumbnailPath`)
+        thumbnailLargeUrl:
+          type: string
+          nullable: true
+          description: |
+            URL completa do CDN do TMDB da mesma imagem em tamanho grande (`w780`, derivada de
+            `thumbnailPath`), pra cards grandes e painéis na largura da tela; `null` sem
+            `thumbnailPath`
         episodeName:
           type: string
           nullable: true
