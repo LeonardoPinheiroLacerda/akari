@@ -34,6 +34,9 @@ conjunto inteiro de arquivos de uma pasta, usada pra saber quais arquivos já es
 - `listByFolderOrderedByNaturalSortKey`: lista completa sem paginação, na mesma ordem natural da
   listagem de episódios (`naturalSortKey NULLS LAST`, depois `id`); usada pelas resoluções de
   pairing do `anime` (anibridge e continuidade).
+- `listByFoldersOrderedByNaturalSortKey`: a mesma lista pra várias pastas, numa consulta só
+  (`VideoFile.findByFolderIdsOrderedByNaturalSortKey`), com as pastas misturadas; usada pelos
+  últimos assistidos do `user` pra montar a sequência de episódios da linha principal.
 
 ## Dependências internas e externas
 
@@ -76,7 +79,8 @@ conjunto inteiro de arquivos de uma pasta, usada pra saber quais arquivos já es
   download.
 - `user` — `WatchHistory` guarda um `@ManyToOne VideoFile videoFile`; o `UserMapper.toEpisode`
   converte esse model no `VideoFileResponse` dos últimos assistidos, com a mesma regra de
-  `folderId` do `VideoFileMapper` (`folder.id`).
+  `folderId` do `VideoFileMapper` (`folder.id`); `UserService` usa `findOrThrow` na marcação
+  manual de assistido e `listByFoldersOrderedByNaturalSortKey` nos últimos assistidos.
 - `utils.VideoFileLocationUtils` — resolve a localização em disco (direto se `LOCAL`, via
   `VideoFileCache` se remoto) a partir do `VideoFile` e do seu `StorageProvider`.
 

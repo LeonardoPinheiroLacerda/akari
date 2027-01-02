@@ -48,14 +48,14 @@ public interface UserMapper {
     AnimeBindingSummaryPage toWatchlistPage(PageResult<WatchlistItem> pageResult, List<AnimeBindingSummary> data);
 
     /**
-     * Converte o arquivo de uma linha do histórico no episódio de um item dos últimos assistidos,
-     * já com o pairing TMDB e o progresso do usuário — o mesmo item da listagem de episódios do
-     * anime. {@code folderId} sai de {@code folder.id}, como no {@code VideoFileMapper}.
+     * Converte o arquivo escolhido pra um item dos últimos assistidos no episódio do item, já com
+     * o pairing TMDB e o progresso do usuário — o mesmo item da listagem de episódios do anime.
+     * {@code folderId} sai de {@code folder.id}, como no {@code VideoFileMapper}.
      *
-     * @param videoFile arquivo da linha do histórico
+     * @param videoFile arquivo do item: o último visto, ou o próximo da linha principal
      * @param tmdbPairing pairing TMDB do arquivo; {@code null} se não estiver pareado
-     * @param watchHistory linha do histórico, convertida no {@code watchProgress} por
-     *                     {@link #toWatchProgress}
+     * @param watchHistory linha do histórico do arquivo, convertida no {@code watchProgress} por
+     *                     {@link #toWatchProgress}; {@code null} se o usuário nunca o abriu
      * @return o arquivo no formato do contrato, com {@code tmdbPairing} e {@code watchProgress}
      */
     @Mapping(target = "id", source = "videoFile.id")
@@ -78,14 +78,12 @@ public interface UserMapper {
     WatchHistoryItemResponse toWatchHistoryItem(AnimeBindingSummary anime, VideoFileResponse episode, String thumbnail);
 
     /**
-     * Monta o envelope paginado dos últimos assistidos: os metadados de paginação saem da página
-     * consultada, e os itens, já convertidos, de {@code data}.
+     * Monta o envelope paginado dos últimos assistidos a partir da página já fatiada em memória
+     * pelo service, com os itens convertidos e os metadados de paginação.
      *
-     * @param pageResult página das linhas do histórico consultada no banco
-     * @param data itens dos últimos assistidos, na ordem da página
+     * @param pageResult página dos itens dos últimos assistidos
      * @return o envelope paginado
      */
-    @Mapping(target = "data", source = "data")
-    WatchHistoryItemPage toWatchHistoryItemPage(PageResult<WatchHistory> pageResult, List<WatchHistoryItemResponse> data);
+    WatchHistoryItemPage toWatchHistoryItemPage(PageResult<WatchHistoryItemResponse> pageResult);
 
 }

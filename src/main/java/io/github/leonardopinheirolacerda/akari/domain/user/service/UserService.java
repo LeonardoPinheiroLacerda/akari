@@ -11,8 +11,11 @@ import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemRequest;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchHistoryItemResponse;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchProgress;
 import io.github.leonardopinheirolacerda.akari.api.dto.WatchlistItemRequest;
+import io.github.leonardopinheirolacerda.akari.domain.anime.graph.FranchiseResolver;
+import io.github.leonardopinheirolacerda.akari.domain.anime.graph.model.FranchiseResolution;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.Anime;
 import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeOverrideService;
+import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeRelationsService;
 import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeService;
 import io.github.leonardopinheirolacerda.akari.domain.anime.service.AnimeTmdbFilePairingService;
 import io.github.leonardopinheirolacerda.akari.domain.user.mapper.UserMapper;
@@ -29,9 +32,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -45,6 +51,12 @@ public class UserService {
     /** Fração da duração a partir da qual o arquivo conta como assistido. */
     private static final double WATCHED_THRESHOLD = 0.9;
 
+    // Atividade mais recente primeiro: maior lastWatchedAt, com o maior id como desempate.
+    private static final Comparator<WatchHistory> MOST_RECENT_FIRST = Comparator
+            .comparing((WatchHistory watchHistory) -> watchHistory.lastWatchedAt)
+            .thenComparing(watchHistory -> watchHistory.id)
+            .reversed();
+
     @Inject
     UserMapper userMapper;
 
@@ -56,6 +68,9 @@ public class UserService {
 
     @Inject
     AnimeTmdbFilePairingService animeTmdbFilePairingService;
+
+    @Inject
+    AnimeRelationsService animeRelationsService;
 
     @Inject
     VideoFileService videoFileService;
@@ -194,66 +209,143 @@ public class UserService {
     }
 
     /**
-     * Pagina os últimos assistidos do usuário, pra fila "Continuar assistindo": um item por anime,
-     * com o arquivo que o usuário viu por último nele, do anime visto mais recentemente pro mais
-     * antigo. Entram também os arquivos já assistidos — o cliente decide entre continuar e ir pro
-     * próximo episódio pelo {@code watchProgress}.
+     * Pagina os últimos assistidos do usuário, pra fila "Continuar assistindo": um item por
+     * franquia, com o episódio a assistir a seguir, da franquia com atividade mais recente pra a
+     * mais antiga (pelo {@code lastWatchedAt} do último arquivo visto nela, com {@code id} como
+     * desempate).
      *
-     * <p>Fluxo: valida o usuário → a última linha do histórico de cada anime, paginada no banco
-     * ({@link WatchHistory#findLatestPerAnimePageByUser}) → os pairings TMDB e os animes da página,
-     * cada um numa consulta só → monta cada item com o card do anime, o arquivo (com
-     * {@code tmdbPairing} e {@code watchProgress}) e a imagem do card.
+     * <p>O item parte do último arquivo visto na franquia (anime fora de franquia é uma franquia
+     * sozinho) e da sequência da linha principal do anime dele
+     * ({@link AnimeRelationsService#findMainLines}): os arquivos dos animes da linha, na ordem de
+     * lançamento, e dentro de cada anime na ordem natural dos episódios. Se o último visto ficou
+     * pela metade, o item é ele; se foi até o fim, é o primeiro arquivo depois dele na sequência
+     * que ainda não foi visto por completo (sem histórico ou com {@code watched = false}), mesmo
+     * em outro anime da linha; se não falta nada depois dele, a franquia sai da lista. O que
+     * saiu antes do último visto não conta. Vale seja qual for a origem do assistido (heartbeat
+     * ou marcação manual).
+     *
+     * <p>Fluxo: valida o usuário → todo o histórico dele, com os animes das pastas e a resolução
+     * de franquias → o último visto de cada franquia → as linhas principais e os arquivos das
+     * pastas delas, uma consulta cada → o episódio de cada franquia → a página, fatiada em memória
+     * (o histórico de um perfil é pequeno) → os pairings TMDB da página.
      *
      * @param userId id do usuário
      * @param page página 0-based
      * @param size tamanho da página
      * @return a página dos últimos assistidos; vazia se o usuário não viu nada de um anime
-     *         vinculado
+     *         vinculado ou se terminou tudo o que viu
      * @throws ResourceNotFoundException se o usuário não existir
      */
     public WatchHistoryItemPage listUserWatchHistory(Integer userId, Integer page, Integer size) {
         findOrThrow(userId);
 
-        final PageResult<WatchHistory> pageResult = WatchHistory.findLatestPerAnimePageByUser(userId, page, size);
+        final List<WatchHistory> history = WatchHistory.findByUser(userId);
 
-        final List<Integer> fileIds = pageResult
-                .data()
+        final Map<Integer, WatchHistory> historyByFile = history
                 .stream()
-                .map(watchHistory -> watchHistory.videoFile.id)
-                .toList();
+                .collect(Collectors.toMap(watchHistory -> watchHistory.videoFile.id, Function.identity()));
 
-        final List<Integer> folderIds = pageResult
-                .data()
+        final List<Integer> historyFolderIds = history
                 .stream()
                 .map(watchHistory -> watchHistory.videoFile.folder.id)
+                .distinct()
                 .toList();
 
-        final Map<Integer, TmdbFilePairingResponse> pairingByFile = animeTmdbFilePairingService.getTmdbFilePairingsByFile(fileIds);
-
-        final Map<Integer, Anime> animeByFolder = animeService
-                .findByFolders(folderIds)
+        final Map<Integer, Anime> animeByHistoryFolder = animeService
+                .findByFolders(historyFolderIds)
                 .stream()
                 .collect(Collectors.toMap(anime -> anime.folder.id, Function.identity()));
 
-        final List<WatchHistoryItemResponse> items = pageResult
-                .data()
+        final FranchiseResolution resolution = FranchiseResolver.resolve();
+
+        // O último arquivo visto de cada franquia (anime fora de franquia é uma franquia sozinho);
+        // arquivo de pasta sem anime vinculado fica de fora.
+        final List<WatchHistory> latestByFranchise = history
                 .stream()
-                .map(watchHistory -> toWatchHistoryItem(
-                        watchHistory,
-                        animeByFolder.get(watchHistory.videoFile.folder.id),
-                        pairingByFile.get(watchHistory.videoFile.id)
+                .filter(watchHistory -> animeByHistoryFolder.containsKey(watchHistory.videoFile.folder.id))
+                .collect(Collectors.toMap(
+                        watchHistory -> {
+                            final Integer anilistId = animeByHistoryFolder.get(watchHistory.videoFile.folder.id).anilistId;
+
+                            return Objects.requireNonNullElse(resolution.rootOf(anilistId), anilistId);
+                        },
+                        Function.identity(),
+                        BinaryOperator.minBy(MOST_RECENT_FIRST)
+                ))
+                .values()
+                .stream()
+                .sorted(MOST_RECENT_FIRST)
+                .toList();
+
+        final Map<Integer, List<Anime>> mainLineByAnime = animeRelationsService.findMainLines(
+                latestByFranchise
+                        .stream()
+                        .map(watchHistory -> animeByHistoryFolder.get(watchHistory.videoFile.folder.id).anilistId)
+                        .toList()
+        );
+
+        final Map<Integer, Anime> lineAnimeByFolder = mainLineByAnime
+                .values()
+                .stream()
+                .flatMap(List::stream)
+                .distinct()
+                .collect(Collectors.toMap(anime -> anime.folder.id, Function.identity()));
+
+        final Map<Integer, List<VideoFile>> filesByFolder = videoFileService
+                .listByFoldersOrderedByNaturalSortKey(List.copyOf(lineAnimeByFolder.keySet()))
+                .stream()
+                .collect(Collectors.groupingBy(videoFile -> videoFile.folder.id));
+
+        final List<VideoFile> continuations = latestByFranchise
+                .stream()
+                .map(latest -> {
+                    final Anime anime = animeByHistoryFolder.get(latest.videoFile.folder.id);
+                    final List<VideoFile> sequence = sequenceOf(mainLineByAnime.get(anime.anilistId), filesByFolder);
+
+                    return continuationOf(latest, sequence, historyByFile);
+                })
+                .flatMap(Optional::stream)
+                .toList();
+
+        final int fromIndex = (int) Math.min((long) page * size, continuations.size());
+        final int toIndex = Math.min(fromIndex + size, continuations.size());
+        final List<VideoFile> pageFiles = continuations.subList(fromIndex, toIndex);
+
+        final Map<Integer, TmdbFilePairingResponse> pairingByFile = animeTmdbFilePairingService.getTmdbFilePairingsByFile(
+                pageFiles
+                        .stream()
+                        .map(videoFile -> videoFile.id)
+                        .toList()
+        );
+
+        final List<WatchHistoryItemResponse> items = pageFiles
+                .stream()
+                .map(videoFile -> toWatchHistoryItem(
+                        videoFile,
+                        historyByFile.get(videoFile.id),
+                        lineAnimeByFolder.get(videoFile.folder.id),
+                        pairingByFile.get(videoFile.id)
                 ))
                 .toList();
 
         Log.infof(
-                "Listados %d últimos assistidos do usuário %d (página %d, tamanho %d)",
+                "Listados %d últimos assistidos do usuário %d (página %d, tamanho %d, %d no total)",
                 items.size(),
                 userId,
                 page,
-                size
+                size,
+                continuations.size()
         );
 
-        return userMapper.toWatchHistoryItemPage(pageResult, items);
+        final int totalPages = (continuations.size() + size - 1) / size;
+
+        return userMapper.toWatchHistoryItemPage(new PageResult<>(
+                items,
+                page,
+                size,
+                (long) continuations.size(),
+                totalPages
+        ));
     }
 
     /**
@@ -378,8 +470,41 @@ public class UserService {
                 });
     }
 
+    // Os arquivos dos animes da linha, anime por anime, cada um na ordem natural dos episódios.
+    private static List<VideoFile> sequenceOf(List<Anime> mainLine, Map<Integer, List<VideoFile>> filesByFolder) {
+        return mainLine
+                .stream()
+                .flatMap(anime -> filesByFolder
+                        .getOrDefault(anime.folder.id, List.of())
+                        .stream())
+                .toList();
+    }
+
+    // Pela metade, o próprio; assistido, o primeiro depois dele na sequência ainda não visto por completo.
+    private static Optional<VideoFile> continuationOf(WatchHistory latest,
+                                                      List<VideoFile> sequence,
+                                                      Map<Integer, WatchHistory> historyByFile) {
+
+        if (!latest.watched) {
+            return Optional.of(latest.videoFile);
+        }
+
+        final int latestIndex = sequence
+                .stream()
+                .map(videoFile -> videoFile.id)
+                .toList()
+                .indexOf(latest.videoFile.id);
+
+        return sequence
+                .subList(latestIndex + 1, sequence.size())
+                .stream()
+                .filter(videoFile -> !historyByFile.containsKey(videoFile.id) || !historyByFile.get(videoFile.id).watched)
+                .findFirst();
+    }
+
     // Sem o episódio pareado, o card usa o banner do anime — mesma regra do card de download.
-    private WatchHistoryItemResponse toWatchHistoryItem(WatchHistory watchHistory,
+    private WatchHistoryItemResponse toWatchHistoryItem(VideoFile videoFile,
+                                                        WatchHistory watchHistory,
                                                         Anime anime,
                                                         TmdbFilePairingResponse pairing) {
 
@@ -388,7 +513,7 @@ public class UserService {
                 .map(TmdbImageUtils::stillLarge)
                 .orElseGet(() -> animeOverrideService.resolveBanner(anime));
 
-        final VideoFileResponse episode = userMapper.toEpisode(watchHistory.videoFile, pairing, watchHistory);
+        final VideoFileResponse episode = userMapper.toEpisode(videoFile, pairing, watchHistory);
 
         return userMapper.toWatchHistoryItem(animeOverrideService.toBindingSummary(anime), episode, thumbnail);
     }

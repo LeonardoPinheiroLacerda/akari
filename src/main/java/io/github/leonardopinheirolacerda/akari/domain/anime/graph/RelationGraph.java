@@ -3,8 +3,10 @@ package io.github.leonardopinheirolacerda.akari.domain.anime.graph;
 import io.github.leonardopinheirolacerda.akari.domain.anime.graph.model.RelationClosure;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.AnimeRelation;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.RelationType;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -14,7 +16,7 @@ import java.util.Set;
 
 /**
  * Percursos sobre o grafo de relações entre animes ({@link AnimeRelation}) — fechamento por
- * BFS e cadeia de {@code SEQUEL}. Sem estado: lê as arestas pelas consultas da própria
+ * BFS, cadeia de {@code SEQUEL} e linha principal. Sem estado: lê as arestas pelas consultas da própria
  * entidade, dentro da transação de quem chama. A franquia de cada anime é do
  * {@link FranchiseResolver}.
  */
@@ -82,6 +84,41 @@ public final class RelationGraph {
         }
 
         return chain;
+    }
+
+    /**
+     * Animes alcançados a partir de {@code startId} pelas arestas informadas, em qualquer direção
+     * e de forma transitiva — a linha principal, quando as arestas são as de
+     * {@link RelationType#MAIN_LINE_LINKS}. Um anime já visitado não é percorrido de novo, então
+     * um ciclo no grafo não prende a busca.
+     *
+     * @param startId anime de partida
+     * @param edges arestas que ligam a linha, já filtradas pelo tipo
+     * @return os {@code anilistId} alcançados, incluindo o próprio {@code startId}, sem ordem
+     *         definida
+     */
+    public static Set<Integer> mainLineOf(Integer startId, List<AnimeRelation> edges) {
+        final Set<Integer> visited = new HashSet<>();
+        visited.add(startId);
+
+        final Deque<Integer> pending = new ArrayDeque<>();
+        pending.add(startId);
+
+        while (!pending.isEmpty()) {
+            final Integer current = pending.poll();
+
+            for (AnimeRelation edge : edges) {
+                if (edge.fromAnilistId.equals(current) && visited.add(edge.toAnilistId)) {
+                    pending.add(edge.toAnilistId);
+                }
+
+                if (edge.toAnilistId.equals(current) && visited.add(edge.fromAnilistId)) {
+                    pending.add(edge.fromAnilistId);
+                }
+            }
+        }
+
+        return visited;
     }
 
     private static Integer nextSequelId(Integer fromId, List<AnimeRelation> edges) {

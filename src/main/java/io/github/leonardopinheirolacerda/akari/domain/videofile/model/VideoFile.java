@@ -122,6 +122,20 @@ public class VideoFile extends PanacheEntityBase {
     }
 
     /**
+     * Busca todos os arquivos de várias pastas numa consulta só, sem paginação, na ordem natural
+     * dos nomes ({@code naturalSortKey}, depois {@code id}); arquivos sem {@code naturalSortKey}
+     * vão para o fim. As pastas vêm misturadas: quem chama separa por pasta.
+     *
+     * @param folderIds ids das pastas no catalog
+     * @return os arquivos das pastas, em ordem natural
+     */
+    public static List<VideoFile> findByFolderIdsOrderedByNaturalSortKey(List<Integer> folderIds) {
+        return VideoFile
+                .find("FROM VideoFile vf WHERE vf.folder.id in ?1 ORDER BY vf.naturalSortKey NULLS LAST, vf.id", folderIds)
+                .list();
+    }
+
+    /**
      * Pagina os arquivos de uma pasta.
      *
      * @param folderId id da pasta no catalog

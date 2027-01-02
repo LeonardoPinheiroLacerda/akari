@@ -1,9 +1,7 @@
 package io.github.leonardopinheirolacerda.akari.domain.user.model;
 
 import io.github.leonardopinheirolacerda.akari.domain.videofile.model.VideoFile;
-import io.github.leonardopinheirolacerda.akari.model.PageResult;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
-import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -81,52 +79,18 @@ public class WatchHistory extends PanacheEntityBase {
     }
 
     /**
-     * Pagina a última linha do histórico de cada anime do usuário, do anime visto mais
-     * recentemente pro mais antigo, com {@code id} como desempate. Já traz o arquivo de cada
-     * linha.
-     *
-     * <p>O anime chega pela pasta do arquivo ({@code Anime.folder} é único), então "a última de
-     * cada anime" é a linha sem outra do mesmo usuário, na mesma pasta, com {@code lastWatchedAt}
-     * maior (no empate, {@code id} maior). Arquivo de pasta sem anime vinculado fica de fora.
-     * Agrupa e pagina no banco, sem carregar o histórico inteiro.
+     * Todo o histórico do usuário numa consulta só, já com o arquivo de cada linha — base dos
+     * últimos assistidos, que resolvem a linha principal e o próximo episódio em memória (o
+     * histórico de um perfil é pequeno).
      *
      * @param userId id do usuário
-     * @param page página desejada, 0-based
-     * @param size tamanho da página
-     * @return página das últimas linhas por anime; vazia se o usuário não viu nada de um anime
-     *         vinculado
+     * @return as linhas do histórico do usuário, sem ordem definida; vazio se ele nunca abriu um
+     *         arquivo
      */
-    public static PageResult<WatchHistory> findLatestPerAnimePageByUser(Integer userId, Integer page, Integer size) {
-        final PanacheQuery<WatchHistory> panacheQuery = WatchHistory
-                .find("""
-                        from WatchHistory watchHistory
-                        join fetch watchHistory.videoFile videoFile
-                        where watchHistory.user.id = ?1
-                          and exists (
-                              select anime.anilistId
-                              from Anime anime
-                              where anime.folder = videoFile.folder
-                          )
-                          and not exists (
-                              select newer.id
-                              from WatchHistory newer
-                              where newer.user = watchHistory.user
-                                and newer.videoFile.folder = videoFile.folder
-                                and (newer.lastWatchedAt > watchHistory.lastWatchedAt
-                                     or (newer.lastWatchedAt = watchHistory.lastWatchedAt
-                                         and newer.id > watchHistory.id))
-                          )
-                        order by watchHistory.lastWatchedAt desc, watchHistory.id desc
-                        """, userId)
-                .page(page, size);
-
-        return new PageResult<>(
-                panacheQuery.list(),
-                page,
-                size,
-                panacheQuery.count(),
-                panacheQuery.pageCount()
-        );
+    public static List<WatchHistory> findByUser(Integer userId) {
+        return WatchHistory
+                .find("from WatchHistory watchHistory join fetch watchHistory.videoFile where watchHistory.user.id = ?1", userId)
+                .list();
     }
 
 }

@@ -2079,10 +2079,20 @@ paths:
       operationId: listUserWatchHistory
       summary: Últimos assistidos do usuário (paginado)
       description: |
-        Um item por anime: o arquivo que o usuário viu por último nele, do anime visto mais
-        recentemente pro mais antigo. Entram também os arquivos já assistidos (`watched`): o
-        cliente decide entre continuar o episódio e ir pro próximo pelo `watchProgress`. Arquivo
-        de uma pasta sem anime vinculado fica de fora.
+        Um item por franquia (anime fora de franquia é uma franquia sozinho), com o episódio a
+        assistir a seguir. Parte do último arquivo visto pelo usuário na franquia e da linha
+        principal do anime dele: o anime mais os animes do catálogo ligados a ele por
+        `SEQUEL`/`PREQUEL`, de qualquer formato, na ordem de lançamento (data de início); os
+        arquivos seguem anime por anime, e dentro de cada anime na ordem dos episódios.
+        - Último visto pela metade: o item é ele, com a posição.
+        - Último visto até o fim (`watched`, pelo player ou pela marcação manual): o item é o
+          primeiro arquivo depois dele na linha que ainda não foi visto por completo, mesmo em
+          outro anime (terminar uma temporada leva à seguinte); os já assistidos no caminho são
+          pulados, e o que saiu antes do último visto não conta.
+        - Último visto até o fim, sem nada depois dele que falte ver: a franquia sai da lista.
+        Ordem: da franquia com atividade mais recente pra a mais antiga, pelo último arquivo
+        visto nela, mesmo quando o item mostra outro arquivo. `totalElements` conta só as
+        franquias que ficam na lista. Arquivo de uma pasta sem anime vinculado fica de fora.
       parameters:
         - $ref: '#/components/parameters/PageParam'
         - $ref: '#/components/parameters/SizeParam'
@@ -2102,7 +2112,8 @@ paths:
       description: |
         Cria a linha do histórico se o usuário nunca abriu o arquivo, ou atualiza a que existe:
         `watched` vira `true`, a posição volta a `0` (abrir de novo começa do início) e o
-        `lastWatchedAt` vira agora — o anime sobe pro começo dos últimos assistidos. A duração
+        `lastWatchedAt` vira agora — a franquia sobe pro começo dos últimos assistidos, já no
+        episódio seguinte. A duração
         fica como está (`null` em linha nova). Idempotente: marcar um arquivo já assistido só
         renova o `lastWatchedAt` e zera a posição. Responde `404` se o usuário ou o arquivo não
         existir.
@@ -2127,8 +2138,9 @@ paths:
       operationId: removeWatchHistoryItem
       summary: Apaga o histórico do usuário num arquivo
       description: |
-        Como se o usuário nunca tivesse aberto o arquivo: some o `watchProgress`, e o anime cai
-        pro arquivo visto antes dele nos últimos assistidos (ou sai da lista, se era o único). Um
+        Como se o usuário nunca tivesse aberto o arquivo: some o `watchProgress`, e a franquia
+        nos últimos assistidos passa a partir do arquivo visto antes dele (ou sai da lista, se era
+        o único). Um
         heartbeat posterior de uma sessão do arquivo cria a linha de novo. Idempotente: arquivo sem
         histórico (ou que nem existe) responde `204` sem fazer nada. Responde `404` só se o
         usuário não existir.
@@ -6691,7 +6703,7 @@ components:
 
     WatchHistoryItemResponse:
       type: object
-      description: Último arquivo que o usuário viu num anime, pra fila "Continuar assistindo"
+      description: Episódio a assistir a seguir numa franquia, pra fila "Continuar assistindo"
       required: [anime, episode, thumbnail]
       properties:
         anime:
@@ -6699,8 +6711,11 @@ components:
         episode:
           allOf: [{ $ref: '#/components/schemas/VideoFileResponse' }]
           description: |
-            Arquivo visto por último no anime, com `tmdbPairing` (quando pareado) e
-            `watchProgress` preenchidos — o mesmo item da listagem de episódios do anime.
+            Episódio a assistir a seguir: o último arquivo visto na franquia, se ficou pela metade,
+            ou o primeiro depois dele na linha principal que ainda não foi visto por completo
+            (ver `GET /v1/users/{userId}/history`). Vem com `tmdbPairing` (quando pareado) e
+            `watchProgress` (`null` se o usuário nunca abriu o arquivo) — o mesmo item da
+            listagem de episódios do anime. `anime` é o anime deste arquivo.
         thumbnail:
           type: string
           nullable: true

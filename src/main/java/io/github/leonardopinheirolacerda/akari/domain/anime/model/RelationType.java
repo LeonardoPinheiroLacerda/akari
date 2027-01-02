@@ -29,6 +29,12 @@ public enum RelationType {
     public static final List<RelationType> DERIVED_LINKS = List.of(SIDE_STORY, SPIN_OFF, SUMMARY);
 
     /**
+     * Tipos que formam a linha principal de um anime — a ordem de lançamento em que a franquia
+     * foi feita pra ser assistida, usada pelos últimos assistidos do usuário.
+     */
+    public static final List<RelationType> MAIN_LINE_LINKS = List.of(SEQUEL, PREQUEL);
+
+    /**
      * Todos os tipos que podem gerar pai automático, em qualquer direção — o que a resolução
      * de franquias precisa ler de {@code anime_relation}.
      */

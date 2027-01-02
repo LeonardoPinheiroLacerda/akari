@@ -19,6 +19,7 @@ import io.github.leonardopinheirolacerda.akari.domain.anime.mapper.AnimeRelation
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.Anime;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.AnimeRelation;
 import io.github.leonardopinheirolacerda.akari.domain.anime.model.RelationType;
+import io.github.leonardopinheirolacerda.akari.domain.anime.model.Season;
 import io.github.leonardopinheirolacerda.akari.domain.user.service.UserService;
 import io.github.leonardopinheirolacerda.akari.exceptions.ResourceNotFoundException;
 import io.github.leonardopinheirolacerda.akari.model.PageResult;
@@ -27,6 +28,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +45,14 @@ import java.util.stream.Collectors;
  */
 @ApplicationScoped
 public class AnimeRelationsService {
+
+    // Ordem de lançamento: ano, mês e dia de início, com a estação da AniList como último recurso
+    // pro ano e o mês; sem data vai pro fim, e o anilistId desempata.
+    private static final Comparator<Anime> RELEASE_ORDER = Comparator
+            .comparing(AnimeRelationsService::releaseYearOf, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(AnimeRelationsService::releaseMonthOf, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(AnimeRelationsService::releaseDayOf, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(anime -> anime.anilistId);
 
     @Inject
     AnimeRelationMapper animeRelationMapper;
@@ -148,6 +158,61 @@ public class AnimeRelationsService {
     }
 
     /**
+     * Linha principal de cada anime informado, na ordem de lançamento — usada pelos últimos
+     * assistidos do usuário pra achar o próximo episódio a ver. A linha é o anime mais todos os
+     * animes ligados a ele por {@code SEQUEL}/{@code PREQUEL} ({@link RelationType#MAIN_LINE_LINKS}),
+     * em qualquer direção e de forma transitiva, de qualquer formato ({@link RelationGraph#mainLineOf}).
+     * Só entram animes do catálogo: as arestas de {@code anime_relation} só ligam animes salvos.
+     *
+     * <p>A ordem é pela data de início (ano, mês, dia); sem ano ou mês, usa {@code seasonYear} e
+     * o primeiro mês da {@code season}; sem data, vai pro fim; {@code anilistId} desempata. Lê
+     * todas as arestas da linha principal e os animes das linhas numa consulta cada.
+     *
+     * @param anilistIds animes de partida
+     * @return a linha de cada anime de partida, na ordem de lançamento e incluindo o próprio
+     *         anime; vazio sem animes de partida
+     */
+    public Map<Integer, List<Anime>> findMainLines(List<Integer> anilistIds) {
+        if (anilistIds.isEmpty()) {
+            return Map.of();
+        }
+
+        final List<AnimeRelation> edges = AnimeRelation.findByTypes(RelationType.MAIN_LINE_LINKS);
+
+        final Map<Integer, Set<Integer>> lineIdsByAnime = anilistIds
+                .stream()
+                .distinct()
+                .collect(Collectors.toMap(
+                        Function.identity(),
+                        anilistId -> RelationGraph.mainLineOf(anilistId, edges)
+                ));
+
+        final List<Integer> lineAnimeIds = lineIdsByAnime
+                .values()
+                .stream()
+                .flatMap(Set::stream)
+                .distinct()
+                .toList();
+
+        final Map<Integer, Anime> animeById = Anime.<Anime>findByIds(lineAnimeIds)
+                .stream()
+                .collect(Collectors.toMap(anime -> anime.anilistId, Function.identity()));
+
+        return lineIdsByAnime
+                .entrySet()
+                .stream()
+                .collect(Collectors.toMap(
+                        Map.Entry::getKey,
+                        entry -> entry
+                                .getValue()
+                                .stream()
+                                .map(animeById::get)
+                                .sorted(RELEASE_ORDER)
+                                .toList()
+                ));
+    }
+
+    /**
      * Monta a franquia do anime informado já organizada em raiz/temporadas/filmes/especiais,
      * pra tela de detalhe do app — ver {@link FranchiseResolver} pra a que franquia cada anime
      * pertence e {@link FranchiseClassifier} pra como os membros são divididos.
@@ -192,6 +257,35 @@ public class AnimeRelationsService {
                 .movies(toResponses(sections.movieIds(), memberById, resolution))
                 .specials(toResponses(sections.specialIds(), memberById, resolution))
                 .inWatchlist(inWatchlist);
+    }
+
+    private static Integer releaseYearOf(Anime anime) {
+        if (anime.startDate != null && anime.startDate.year != null) {
+            return anime.startDate.year;
+        }
+        return anime.seasonYear;
+    }
+
+    // Sem o mês de início, o primeiro mês da estação: WINTER = 1, SPRING = 4, SUMMER = 7, FALL = 10.
+    private static Integer releaseMonthOf(Anime anime) {
+        if (anime.startDate != null && anime.startDate.month != null) {
+            return anime.startDate.month;
+        }
+        if (anime.season == null) {
+            return null;
+        }
+        try {
+            return Season.valueOf(anime.season).ordinal() * 3 + 1;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static Integer releaseDayOf(Anime anime) {
+        if (anime.startDate == null) {
+            return null;
+        }
+        return anime.startDate.day;
     }
 
     private List<AnimeResponse> toResponses(List<Integer> anilistIds,

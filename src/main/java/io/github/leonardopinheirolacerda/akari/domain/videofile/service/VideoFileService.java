@@ -229,6 +229,23 @@ public class VideoFileService {
     }
 
     /**
+     * Lista todos os arquivos de várias pastas numa consulta só, sem paginação, na ordem natural
+     * dos nomes (a mesma da listagem de episódios) — usado pelos últimos assistidos do usuário
+     * pra montar a sequência de episódios da linha principal de um anime. As pastas vêm
+     * misturadas: quem chama separa por pasta.
+     *
+     * @param folderIds ids das pastas no catalog
+     * @return os arquivos das pastas, em ordem natural; vazio sem pastas
+     */
+    public List<VideoFile> listByFoldersOrderedByNaturalSortKey(List<Integer> folderIds) {
+        if (folderIds.isEmpty()) {
+            return List.of();
+        }
+
+        return VideoFile.findByFolderIdsOrderedByNaturalSortKey(folderIds);
+    }
+
+    /**
      * Busca um arquivo por id, ou lança se não existir.
      *
      * @param fileId id do arquivo
